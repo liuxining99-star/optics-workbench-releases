@@ -143,7 +143,7 @@ def build(folder,dest,repo):
         if FILM in files:
             optional04='<section><h2>04 · 膜厚分析</h2><p>完整解压后双击 Open04.exe，在 Windows 电脑上打开膜厚工作台。</p><a href="'+html.escape(files[FILM]['browser_download_url'],quote=True)+'">下载 Windows 版</a></section>'
         for name,value in {'@@REGULAR@@':files[REGULAR]['browser_download_url'],'@@ADVANCED@@':files[ADVANCED]['browser_download_url'],
-                           '@@RELEASE@@':meta['html_url'],'@@OPTIONAL04@@':optional04}.items():
+                           '@@RELEASE@@':meta['html_url'],'@@TAG@@':meta['tag_name'],'@@OPTIONAL04@@':optional04}.items():
             landing=once(landing,name,value if name=='@@OPTIONAL04@@' else html.escape(value,quote=True))
         (tree/'index.html').write_bytes(landing.encode())
         (tree/'.nojekyll').touch()
