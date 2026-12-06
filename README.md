@@ -11,3 +11,7 @@
 05 的原有[在线退火光谱工作台](https://pl05-annealing-workbench.black-mite-7797.chatgpt.site/zh/tools/pl-annealing)也可直接使用。使用 Origin 原生联动，需要在装有适用版本 Origin 的 Windows 电脑上运行相应助手。
 
 网页版按浏览器和访问地址保存本机数据。跨网址、换浏览器或换电脑前，请先导出工程文件，再在新位置导入。[发行文件 SHA-256 校验值](https://github.com/liuxining99-star/optics-workbench-releases/releases/latest/download/SHA256SUMS.txt)
+
+<!-- optics-release-version -->
+本次发行 [v2026.12.06-layout.1](https://github.com/liuxining99-star/optics-workbench-releases/releases/tag/v2026.12.06-layout.1)。校验清单 SHA-256 为 `1f3cb03fea4be1d4ae822129841c5e9101bc87de279024c8ad806d14227f6b61`。
+<!-- /optics-release-version -->
