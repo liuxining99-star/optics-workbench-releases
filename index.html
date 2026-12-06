@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>光谱分析工作台</title><style>
+:root{color-scheme:light;font-family:system-ui,"Microsoft YaHei",sans-serif;color:#162d43;background:#f3f7fb}
+*{box-sizing:border-box}body{margin:0;border-top:4px solid #176195}main{max-width:1060px;margin:9vh auto;padding:0 28px}
+h1{font-weight:650;font-size:clamp(30px,4vw,45px);margin:0 0 32px}h2{font-size:23px;margin:0 0 12px}
+section{padding:30px;background:white;border:1px solid #d3dfe9;border-radius:10px}p{line-height:1.65;color:#425769;margin:0 0 20px}
+.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}a{color:#11558a;text-underline-offset:3px}
+nav{display:flex;flex-wrap:wrap;gap:20px;align-items:center}a.open{background:#155b92;border-radius:5px;color:white;padding:9px 14px;text-decoration:none}
+footer{margin:28px 2px;color:#43576a}footer p{margin:10px 0}a:focus-visible{outline:3px solid #dd8700;outline-offset:4px}
+</style></head><body><main><h1>光谱分析工作台</h1><div class="tools">
+<section><h2>05 · 退火光谱分析</h2><p>导入 PL 光谱，拟合峰参数、查看趋势和荧光图。</p>
+<nav><a class="open" href="./pl/">打开常规工作台</a><a href="@@REGULAR@@">下载离线 HTML</a></nav></section>
+<section><h2>05 · 高级高斯拟合</h2><p>设置多个峰、背景与预处理，查看拟合曲线和残差。</p>
+<nav><a class="open" href="./advanced/">打开高级工作台</a><a href="@@ADVANCED@@">下载 Windows 离线包</a></nav></section>
+@@OPTIONAL04@@
+</div><footer><p>05 可在电脑浏览器本地分析。换网址或设备前，请先保存工程。Origin 原生联动需要已配对的 Windows 主机。</p>
+<a href="@@RELEASE@@">发行说明与文件校验值</a></footer></main></body></html>
