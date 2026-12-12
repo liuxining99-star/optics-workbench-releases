@@ -12,5 +12,5 @@
 下载后可用[发行文件 SHA-256 校验值](https://github.com/liuxining99-star/optics-workbench-releases/releases/latest/download/SHA256SUMS.txt)核对压缩包。
 
 <!-- optics-release-version -->
-本次发行 [v2026.12.12-optics.3](https://github.com/liuxining99-star/optics-workbench-releases/releases/tag/v2026.12.12-optics.3)。校验清单 SHA-256 为 `e70371e92e42aac426e48a9b968cdf1fbf9740b1051135cd6eb3660cf41f1d5f`。
+本次发行 [v2026.12.13-optics.1](https://github.com/liuxining99-star/optics-workbench-releases/releases/tag/v2026.12.13-optics.1)。校验清单 SHA-256 为 `14d84e86b9ad5d5915a46d5f3522b0521d0143a6766f0b356907b966477f6046`。
 <!-- /optics-release-version -->
