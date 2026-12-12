@@ -1,18 +1,89 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>光谱分析工作台</title><style>
-:root{color-scheme:light;font-family:system-ui,"Microsoft YaHei",sans-serif;color:#162d43;background:#f3f7fb}
-*{box-sizing:border-box}body{margin:0;border-top:4px solid #176195}main{max-width:1060px;margin:9vh auto;padding:0 28px}
-h1{font-weight:650;font-size:clamp(30px,4vw,45px);margin:0 0 32px}h2{font-size:23px;margin:0 0 12px}
-section{padding:30px;background:white;border:1px solid #d3dfe9;border-radius:10px}p{line-height:1.65;color:#425769;margin:0 0 20px}
-.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}a{color:#11558a;text-underline-offset:3px}
-nav{display:flex;flex-wrap:wrap;gap:20px;align-items:center}a.open{background:#155b92;border-radius:5px;color:white;padding:9px 14px;text-decoration:none}
-footer{margin:28px 2px;color:#43576a}footer p{margin:10px 0}a:focus-visible{outline:3px solid #dd8700;outline-offset:4px}
-</style></head><body><main><h1>光谱分析工作台</h1><div class="tools">
-@@OPTIONAL04@@
-<section><h2>05 · 退火光谱分析</h2><p>导入 PL 光谱，拟合峰参数、查看趋势和荧光图。</p>
-<nav><a class="open" href="./pl/">打开常规工作台</a><a href="@@REGULAR@@">下载离线 HTML</a></nav></section>
-<section><h2>05 · 高级高斯拟合</h2><p>设置多个峰、背景与预处理，查看拟合曲线和残差。</p>
-<nav><a class="open" href="./advanced/">打开高级工作台</a><a href="@@ADVANCED@@">下载 Windows 离线包</a></nav></section>
-</div><footer><p>05 可在电脑浏览器本地分析。换网址或设备前，请先保存工程。Origin 原生联动需要已配对的 Windows 主机。</p>
-<a href="@@RELEASE@@">当前发行版 @@TAG@@ · 更新说明与文件校验值</a></footer></main></body></html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>光谱分析工作台</title>
+<style>
+:root{color-scheme:light;font-family:"Segoe UI","Microsoft YaHei",sans-serif;color:#132f56;background:#f4f8fe;--blue:#175ed5}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:linear-gradient(180deg,#eaf3ff 0,#f6f9fe 60%,#f6f9fe)}
+main{width:min(1100px,92%);margin:auto;padding:clamp(42px,10vh,100px) 0 24px}
+header{display:flex;gap:18px;align-items:center;margin-bottom:32px}
+header svg{width:58px;height:58px;color:white;background:var(--blue);border-radius:15px;padding:9px}
+h1,h2,p{margin:0}h1{font-size:clamp(30px,3vw,38px);letter-spacing:.04em;font-weight:680}
+header p{margin-top:5px;letter-spacing:.17em;color:#456590;font-size:12px;font-weight:600}
+.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(400px,100%),1fr));gap:22px}
+section{display:flex;flex-direction:column;overflow:hidden;background:white;border:1px solid #d4e3f8;border-radius:18px;box-shadow:0 8px 26px #1d53a209}
+[hidden]{display:none}
+section svg{width:100%;height:clamp(115px,18vh,168px);background:linear-gradient(120deg,#f9fcff,#e8f2ff);border-bottom:1px solid #e1ebf9}
+.body{display:flex;flex-direction:column;flex:1;padding:clamp(21px,2.4vw,32px)}
+h2{font-size:24px;line-height:1.45;margin-bottom:12px}
+h2 b{color:var(--blue);font-weight:650}
+p{font-size:15px;line-height:1.8;color:#4d627e}
+nav{display:flex;align-items:center;gap:14px 20px;flex-wrap:wrap;margin-top:auto;padding-top:28px}
+a{color:#1559bd;text-underline-offset:4px;text-decoration:none;font-weight:550}
+a:hover{text-decoration:underline}
+nav a{font-size:15px}
+a.open{display:inline-flex;align-items:center;gap:14px;background:var(--blue);border-radius:8px;color:white;padding:0 18px;min-height:44px;transition:background .15s}
+a.open:hover{background:#104bab;text-decoration:none}
+a.open span{font-size:19px;font-weight:400}
+a:focus-visible{outline:3px solid #c7600c;outline-offset:4px}
+footer{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:14px;margin:26px 4px 0;font-size:14px}
+footer p{font-size:14px;max-width:740px}
+footer a{line-height:1.8}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" aria-hidden="true">
+    <path d="M4 30H10Q14 30 16 17T21 5Q24 5 26 20T33 30H40"/>
+    <path opacity=".72" d="M4 36H12Q16 36 19 30L25 17Q29 10 33 20L37 32Q38 36 40 36"/>
+  </svg>
+  <div><h1>光谱分析工作台</h1><p>OPTICS WORKBENCH</p></div>
+</header>
+<div class="tools">
+<section id="film">
+  <svg viewBox="0 0 520 150" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <pattern id="grid" width="40" height="30" patternUnits="userSpaceOnUse"><path d="M0 30V0H40" stroke="#7299cb" opacity=".20" fill="none"/></pattern>
+      <linearGradient id="film-fill" x2="0" y2="1"><stop stop-color="#3b87fa" stop-opacity=".26"/><stop offset="1" stop-color="#3b87fa" stop-opacity=".02"/></linearGradient>
+      <path id="fringes" d="M-3 112 C25 112 23 29 49 29 S76 115 103 115 S134 35 167 35 S204 109 241 109 S287 41 327 41 S381 103 423 103 S490 47 530 47"/>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#grid)"/>
+    <use href="#fringes" stroke="#175ed5" stroke-width="3" fill="none"/>
+    <path d="M-3 112 C25 112 23 29 49 29 S76 115 103 115 S134 35 167 35 S204 109 241 109 S287 41 327 41 S381 103 423 103 S490 47 530 47 V150H-3Z" fill="url(#film-fill)"/>
+    <path d="M-3 99 C31 99 29 49 56 49 S86 106 118 106 S153 53 188 53 S228 102 267 102 S317 57 360 57 S419 97 462 97 S500 79 530 68" stroke="#46a2cf" stroke-width="1.8" stroke-dasharray="6 4" fill="none"/>
+    <g fill="white" stroke="#175ed5" stroke-width="2.5"><circle cx="49" cy="29" r="4"/><circle cx="167" cy="35" r="4"/><circle cx="327" cy="41" r="4"/></g>
+  </svg>
+  <div class="body">
+    <h2><b>04</b> · 膜厚分析</h2>
+    <p>从反射光谱求膜厚或折射率，对照拟合曲线、残差与膜厚变化速率。解压后双击 Open04.exe 开始分析。</p>
+    <nav aria-label="膜厚分析"><a class="open" href="@@FILM@@">下载 Windows 版 <span aria-hidden="true">↓</span></a></nav>
+  </div>
+</section>
+<section id="pl">
+  <svg viewBox="0 0 520 150" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="peak-fill" x2="0" y2="1"><stop stop-color="#3179f5" stop-opacity=".35"/><stop offset="1" stop-color="#3179f5" stop-opacity=".05"/></linearGradient>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#grid)"/>
+    <path d="M0 123 C146 123 154 122 195 62 S255 27 289 57 C351 115 338 123 520 123" fill="url(#peak-fill)" stroke="#175ed5" stroke-width="3"/>
+    <path d="M0 123 C152 123 159 120 195 72 S240 21 272 81 S350 123 520 123" fill="none" stroke="#4e85d0" stroke-dasharray="6 4" stroke-width="1.8"/>
+    <path d="M0 123 C195 123 220 124 251 86 S304 54 332 96 S404 123 520 123" fill="none" stroke="#179da1" stroke-dasharray="6 4" stroke-width="1.8"/>
+  </svg>
+  <div class="body">
+    <h2><b>05</b> · 退火光谱分析</h2>
+    <p>导入 PL 光谱，查看峰位、峰高、半高宽和峰面积趋势。结合荧光图与分峰残差复核拟合结果。</p>
+    <nav aria-label="退火光谱分析">@@LINKS@@</nav>
+  </div>
+</section>
+</div>
+<footer>
+  <p>Windows 版请完整解压后运行启动程序。更换浏览器或设备前请先导出工程。<br>Origin 原生联动需要安装 Origin 的 Windows 电脑和配套助手。</p>
+  <a href="@@RELEASE@@">@@TAG@@ · 更新说明与校验值</a>
+</footer>
+</main>
+</body>
+</html>

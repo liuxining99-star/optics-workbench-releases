@@ -6,31 +6,120 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from prepare import ADVANCED, FILM, REGULAR, SUMS, WRAPPERS, asset_table, checksums, extract_advanced
+from prepare import (ADVANCED, FILM, REGULAR, SUMS, UNIFIED, WRAPPERS, UNIFIED_WRAPPERS,
+                     asset_table, build, checksums, extract_advanced, extract_site)
+
+REPO = 'example-lab/public-workbenches'
+BASE = 'https://github.com/' + REPO + '/releases/'
 
 
 def h(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def zip_fixture(extra=None, changed=False):
+def zip_fixture(extra=None, changed=False, unified=False, marker=True):
     entries={name:b'unit-test' for name in ['index.html','app/main.js','app/worker.js','runtime/pyodide.asm.wasm','engine/session.py']}
+    if unified:
+        entries.update({'workbench.js': b'main()', 'app/peaks.html': b'<main></main>'})
+        if marker:
+            entries['index.html'] = ('<a href="' + BASE + 'latest/download/' + UNIFIED + '">05</a>').encode()
     refs={k:{'size':len(v),'sha256':h(v)} for k,v in entries.items()}
     build=h(json.dumps(refs,sort_keys=True,separators=(',',':')).encode())
     out=io.BytesIO()
     with zipfile.ZipFile(out,'w') as archive:
         for name,data in entries.items():
             archive.writestr('site/'+name,b'changed' if name=='app/worker.js' and changed else data)
-        for name in WRAPPERS:
+        for name in UNIFIED_WRAPPERS if unified else WRAPPERS:
             archive.writestr(name,b'wrapper')
-        archive.writestr('site/advanced-manifest.json',json.dumps({'schema':1,'build':build,'files':refs}))
+        manifest = 'workbench-manifest.json' if unified else 'advanced-manifest.json'
+        archive.writestr('site/'+manifest,json.dumps({'schema':1,'build':build,'files':refs}))
         if extra:
             archive.writestr(extra,b'not a public member')
     out.seek(0)
     return out
 
 
+def fixture_release(folder, unified=True, marker=True):
+    files = {FILM:b'film'}
+    if unified:
+        files[UNIFIED] = zip_fixture(unified=True, marker=marker).getvalue()
+    else:
+        files[ADVANCED] = zip_fixture().getvalue()
+        files[REGULAR] = (b'<head></head><a id="advanced-workbench" href="https://example.invalid/advanced/">'
+                          b'<a id="advanced-offline" href="https://example.invalid/legacy.zip">'
+                          b'<a href="" download="PL05-Workbench.html"><a id="advanced-host-fit">'
+                          b'<a id="transfer-selection"><button id="save-selection"><script>start()</script>')
+    files[SUMS] = ''.join(h(data)+'  '+name+'\n' for name,data in files.items()).encode()
+    assets = []
+    for name,data in files.items():
+        if name != FILM:  # 04 is linked, not copied to the Pages artifact.
+            (folder/name).write_bytes(data)
+        assets.append({'name':name, 'state':'uploaded', 'size':len(data), 'digest':'sha256:'+h(data),
+                       'browser_download_url':BASE+'download/v1/'+name})
+    meta = {'tag_name':'v1','draft':False,'prerelease':False,'published_at':'2026-01-01T00:00:00Z',
+            'html_url':BASE+'tag/v1','assets':assets}
+    (folder/'release.json').write_text(json.dumps(meta),encoding='utf-8')
+    return meta
+
+
 class Packages(unittest.TestCase):
+    def test_unified_site_matches_offline_and_has_only_one_entry(self):
+        with tempfile.TemporaryDirectory() as d:
+            src, dst = Path(d), Path(d)/'pages'
+            fixture_release(src)
+            receipt = build(src,dst,REPO)
+            self.assertEqual(receipt,json.loads((dst/'version.json').read_bytes()))
+            self.assertEqual(receipt['download_sha256'],{UNIFIED:h((src/UNIFIED).read_bytes())})
+            manifest=json.loads((dst/'pl/workbench-manifest.json').read_bytes())
+            self.assertEqual(receipt['workbench_build'],manifest['build'])
+            for name, ref in manifest['files'].items():
+                self.assertEqual(h((dst/'pl'/name).read_bytes()),ref['sha256'])
+            self.assertEqual(receipt['online_html_sha256'],h((dst/'pl/index.html').read_bytes()))
+            self.assertEqual(list((dst/'advanced').iterdir()),[dst/'advanced/index.html'])
+            self.assertIn('url=../pl/',(dst/'advanced/index.html').read_text(encoding='utf-8'))
+            self.assertFalse(any(dst.rglob('*.exe')))
+            self.assertFalse(any(dst.rglob('*.cs')))
+            landing=(dst/'index.html').read_text(encoding='utf-8')
+            self.assertIn('href="./pl/"',landing)
+            self.assertNotIn('advanced/',landing)
+            self.assertNotIn('@@',landing)
+            for name in [FILM,UNIFIED]:
+                self.assertIn(BASE+'download/v1/'+name,landing)
+
+    def test_old_two_workbench_release_can_be_restored(self):
+        with tempfile.TemporaryDirectory() as d:
+            src, dst = Path(d), Path(d)/'pages'
+            fixture_release(src,unified=False)
+            receipt=build(src,dst,REPO)
+            self.assertIn('advanced_build',receipt)
+            self.assertEqual((dst/'advanced/downloads/PL05-Advanced.zip').read_bytes(),(src/ADVANCED).read_bytes())
+            self.assertIn('href="../advanced/"',(dst/'pl/index.html').read_text(encoding='utf-8'))
+            self.assertIn('href="./advanced/"',(dst/'index.html').read_text(encoding='utf-8'))
+
+    def test_missing_download_marker_is_not_published(self):
+        with tempfile.TemporaryDirectory() as d:
+            src, dst = Path(d), Path(d)/'pages'
+            fixture_release(src,marker=False)
+            with self.assertRaisesRegex(ValueError,'download link'):
+                build(src,dst,REPO)
+            self.assertFalse(dst.exists())
+
+    def test_reject_mixed_or_incomplete_release(self):
+        with tempfile.TemporaryDirectory() as d:
+            meta=fixture_release(Path(d))
+            legacy=fixture_release(Path(d),unified=False)
+            for assets in [[a for a in meta['assets'] if a['name'] != FILM],
+                           meta['assets']+[a for a in legacy['assets'] if a['name']==ADVANCED]]:
+                with self.assertRaises(ValueError):
+                    asset_table({**meta,'assets':assets},REPO)
+
+    def test_archive_profiles_and_integrity_are_not_interchangeable(self):
+        for archive,unified in [(zip_fixture(),True), (zip_fixture(unified=True),False),
+                                (zip_fixture(unified=True,changed=True),True),
+                                (zip_fixture(unified=True,extra='site/root.txt'),True)]:
+            with tempfile.TemporaryDirectory() as d, self.assertRaises(ValueError):
+                extract_site(archive,Path(d),unified=unified)
+
     def test_validate_origin(self):
         repo='example-lab/public-workbenches'
         base='https://github.com/'+repo+'/releases/'

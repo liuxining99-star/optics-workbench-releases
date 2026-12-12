@@ -44,8 +44,14 @@ jobs:
           fi
           tag="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["tag_name"])' "$RUNNER_TEMP/public-input/release.json")"
           [[ "$tag" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$ ]]
+          # Only the 05 browser files are served here. 04 stays a verified release link.
+          if python3 -c 'import json,sys; sys.exit(not any(a["name"]=="05-Workbench-Windows.zip" for a in json.load(open(sys.argv[1]))["assets"]))' "$RUNNER_TEMP/public-input/release.json"; then
+            patterns=(--pattern '05-Workbench-Windows.zip')
+          else
+            patterns=(--pattern '05-Workbench.html' --pattern '05-Advanced-Windows.zip')
+          fi
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/public-input" \
-            --pattern '05-Workbench.html' --pattern '05-Advanced-Windows.zip' --pattern 'SHA256SUMS.txt'
+            "${patterns[@]}" --pattern 'SHA256SUMS.txt'
       - name: Build static site from verified assets
         run: python3 prepare.py "$RUNNER_TEMP/public-input" "$RUNNER_TEMP/public-site" --repository "$GITHUB_REPOSITORY"
       - uses: actions/upload-pages-artifact@v3

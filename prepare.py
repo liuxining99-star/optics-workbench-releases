@@ -11,7 +11,9 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 REGULAR, ADVANCED, FILM, SUMS = "05-Workbench.html", "05-Advanced-Windows.zip", "04-Web-Windows.zip", "SHA256SUMS.txt"
+UNIFIED = "05-Workbench-Windows.zip"
 WRAPPERS = {"PL05-Advanced.exe", "使用说明.txt", "source/LocalWorkbench.cs"}
+UNIFIED_WRAPPERS = {"Open05.exe", "使用说明.txt", "source/LocalWorkbench.cs"}
 ALLOWED = re.compile(r'(?:index\.html|app/[a-zA-Z0-9_-]+\.(?:js|css)|shared/[a-zA-Z0-9_-]+\.js|'
                      r'engine/(?:[a-zA-Z0-9_]+/)*[a-zA-Z0-9_]+\.py|licenses/[a-zA-Z0-9_.-]+|'
                      r'runtime/(?:pyodide(?:\.asm)?\.mjs|pyodide\.asm\.wasm|pyodide-lock\.json|python_stdlib\.zip|(?:numpy|scipy)-[a-zA-Z0-9_.-]+\.whl))')
@@ -37,13 +39,16 @@ def asset_table(meta, repo):
     files = {}
     for a in meta["assets"]:
         name = a["name"]
-        if name not in {REGULAR, ADVANCED, FILM, SUMS}:
+        if name not in {REGULAR, ADVANCED, UNIFIED, FILM, SUMS}:
             continue
         require(a["state"] == "uploaded" and name not in files and a["size"] > 0, "Invalid or duplicated release asset")
         require(a["browser_download_url"] == base + "download/" + tag + "/" + name, "Unexpected asset origin")
         require(re.fullmatch(r'sha256:[a-f0-9]{64}', a.get("digest") or ''), "Missing GitHub SHA-256 for " + name)
         files[name] = a
-    require({REGULAR, ADVANCED, SUMS} <= files.keys(), "Release lacks a required download")
+    if UNIFIED in files:
+        require(files.keys() == {UNIFIED, FILM, SUMS}, "Unified releases must have exactly one 05 workbench and the 04 package")
+    else:
+        require({REGULAR, ADVANCED, SUMS} <= files.keys(), "Release lacks a required download")
     return files
 
 
@@ -66,7 +71,11 @@ def checksums(data):
     return values
 
 
-def extract_advanced(archive, dest):
+def extract_site(archive, dest, *, unified=False):
+    manifest_name = "workbench-manifest.json" if unified else "advanced-manifest.json"
+    wrappers = UNIFIED_WRAPPERS if unified else WRAPPERS
+    required = REQUIRED | {"workbench.js"} if unified else REQUIRED
+    additions = {"workbench.js", "app/peaks.html"} if unified else set()
     with zipfile.ZipFile(archive) as z:
         infos=z.infolist()
         require(len(infos) <= 512 and sum(i.file_size for i in infos) <= 256 * 1024**2, "Unexpected archive size")
@@ -77,18 +86,24 @@ def extract_advanced(archive, dest):
                     and '\\' not in n and ':' not in n and not n.startswith('/') and not any(c.startswith('.') for c in n.split('/'))
                     and i.file_size <= 64 * 1024**2 and stat.S_IFMT(i.external_attr >> 16) in {0,stat.S_IFREG}, "Unsafe archive member")
             names.add(n.casefold())
-        manifest=json.loads(z.read('site/advanced-manifest.json'))
+        require('site/' + manifest_name in z.namelist(), "Missing expected static manifest")
+        manifest=json.loads(z.read('site/' + manifest_name))
         entries=manifest['files']
-        require(manifest['schema']==1 and REQUIRED <= entries.keys() and all(ALLOWED.fullmatch(n) for n in entries), "Unexpected static inventory")
-        require(set(z.namelist()) == {'site/'+n for n in entries} | {'site/advanced-manifest.json'} | WRAPPERS, "Unlisted archive member")
+        require(manifest['schema']==1 and required <= entries.keys() and
+                all(n in additions or ALLOWED.fullmatch(n) for n in entries), "Unexpected static inventory")
+        require(set(z.namelist()) == {'site/'+n for n in entries} | {'site/'+manifest_name} | wrappers, "Unlisted archive member")
         expected_build = digest(json.dumps(entries,sort_keys=True,separators=(',',':')).encode())
         require(manifest['build']==expected_build, "Static build identity mismatch")
         for n,ref in entries.items():
             data=z.read('site/'+n)
             require(ref=={'size':len(data),'sha256':digest(data)}, "Static asset mismatch: "+n)
             target=dest.joinpath(*n.split('/'));target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data)
-        (dest/'advanced-manifest.json').write_bytes(z.read('site/advanced-manifest.json'))
+        (dest/manifest_name).write_bytes(z.read('site/'+manifest_name))
         return manifest['build']
+
+
+def extract_advanced(archive, dest):
+    return extract_site(archive, dest, unified=False)
 
 
 def once(value,old,new):
@@ -123,32 +138,53 @@ def build(folder,dest,repo):
     meta=json.loads((folder/'release.json').read_bytes())
     files=asset_table(meta,repo)
     sums=checksums(read_checked(folder,SUMS,files[SUMS]))
-    for name in [REGULAR, ADVANCED] + ([FILM] if FILM in files else []):
+    unified = UNIFIED in files
+    downloads = [UNIFIED] if unified else [REGULAR, ADVANCED]
+    for name in downloads + ([FILM] if FILM in files else []):
         require(sums.get(name)==files[name]['digest'][7:], "Checksum list differs from release metadata: "+name)
-    html_bytes=read_checked(folder,REGULAR,files[REGULAR])
-    read_checked(folder,ADVANCED,files[ADVANCED])
+    if (folder/FILM).exists() and FILM in files:
+        read_checked(folder,FILM,files[FILM])
+    for name in downloads:
+        read_checked(folder,name,files[name])
     require(not dest.exists(),"Output must be a new directory")
     dest.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dest.parent) as temporary:
         tree=Path(temporary)/'site';tree.mkdir()
-        advanced=tree/'advanced'
-        build_id=extract_advanced(folder/ADVANCED,advanced)
-        (advanced/'downloads').mkdir()
-        shutil.copyfile(folder/ADVANCED,advanced/'downloads'/'PL05-Advanced.zip')
-        (tree/'pl').mkdir()
-        workbench=regular_page(html_bytes,files[REGULAR]['browser_download_url'],files[ADVANCED]['browser_download_url'])
-        (tree/'pl'/'index.html').write_bytes(workbench.encode())
+        advanced, pl = tree/'advanced', tree/'pl'
+        advanced.mkdir()
+        pl.mkdir()
+        def url(name):
+            return html.escape(files[name]['browser_download_url'], quote=True)
+        if unified:
+            # The Pages workbench must match the offline manifest byte for byte.
+            build_id=extract_site(folder/UNIFIED,pl,unified=True)
+            expected='https://github.com/'+repo+'/releases/latest/download/'+UNIFIED
+            require(expected in (pl/'index.html').read_text(encoding='utf-8'), "Missing unified download link")
+            redirect = ('<!doctype html><html lang="zh-CN"><meta charset="utf-8">'
+                        '<meta http-equiv="refresh" content="0;url=../pl/"><title>05 退火光谱分析</title>'
+                        '<p>分峰与残差已并入 <a href="../pl/">05 退火光谱工作台</a>。</p></html>')
+            (advanced/'index.html').write_bytes(redirect.encode())
+            links = '<a class="open" href="./pl/">打开 05 工作台 <span aria-hidden="true">→</span></a><a href="'+url(UNIFIED)+'">下载 Windows 离线包</a>'
+        else:
+            # Old tags retain their original handoff, dedicated tools and downloads.
+            build_id=extract_advanced(folder/ADVANCED,advanced)
+            (advanced/'downloads').mkdir()
+            shutil.copyfile(folder/ADVANCED,advanced/'downloads'/'PL05-Advanced.zip')
+            workbench=regular_page((folder/REGULAR).read_bytes(),files[REGULAR]['browser_download_url'],files[ADVANCED]['browser_download_url'])
+            (pl/'index.html').write_bytes(workbench.encode())
+            links = ('<a class="open" href="./pl/">打开常规工作台</a><a href="./advanced/">打开高级工作台</a>'
+                     '<a href="'+url(REGULAR)+'">下载离线 HTML</a><a href="'+url(ADVANCED)+'">下载高级离线包</a>')
         landing=Path(__file__).with_name('index.html').read_text(encoding='utf-8')
-        optional04=''
-        if FILM in files:
-            optional04='<section><h2>04 · 膜厚分析</h2><p>完整解压后双击 Open04.exe，在 Windows 电脑上打开膜厚工作台。</p><a href="'+html.escape(files[FILM]['browser_download_url'],quote=True)+'">下载 Windows 版</a></section>'
-        for name,value in {'@@REGULAR@@':files[REGULAR]['browser_download_url'],'@@ADVANCED@@':files[ADVANCED]['browser_download_url'],
-                           '@@RELEASE@@':meta['html_url'],'@@TAG@@':meta['tag_name'],'@@OPTIONAL04@@':optional04}.items():
-            landing=once(landing,name,value if name=='@@OPTIONAL04@@' else html.escape(value,quote=True))
+        if FILM not in files:
+            landing=once(landing,'<section id="film">','<section id="film" hidden>')
+        for name,value in {'@@FILM@@':url(FILM) if FILM in files else '#', '@@LINKS@@':links,
+                           '@@RELEASE@@':html.escape(meta['html_url'],quote=True),'@@TAG@@':meta['tag_name']}.items():
+            landing=once(landing,name,value)
         (tree/'index.html').write_bytes(landing.encode())
         (tree/'.nojekyll').touch()
-        receipt={'release':meta['tag_name'],'download_sha256':{n:files[n]['digest'][7:] for n in [REGULAR,ADVANCED]},
-                 'online_html_sha256':digest(workbench.encode()),'advanced_build':build_id}
+        receipt={'release':meta['tag_name'],'download_sha256':{n:files[n]['digest'][7:] for n in downloads},
+                 'online_html_sha256':digest((pl/'index.html').read_bytes()),
+                 ('workbench_build' if unified else 'advanced_build'):build_id}
         (tree/'version.json').write_text(json.dumps(receipt,indent=2)+'\n',encoding='utf-8')
         tree.rename(dest)
     return receipt
