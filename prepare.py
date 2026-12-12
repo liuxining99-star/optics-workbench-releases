@@ -161,10 +161,10 @@ def build(folder,dest,repo):
             expected='https://github.com/'+repo+'/releases/latest/download/'+UNIFIED
             require(expected in (pl/'index.html').read_text(encoding='utf-8'), "Missing unified download link")
             redirect = ('<!doctype html><html lang="zh-CN"><meta charset="utf-8">'
-                        '<meta http-equiv="refresh" content="0;url=../pl/"><title>05 退火光谱分析</title>'
-                        '<p>分峰与残差已并入 <a href="../pl/">05 退火光谱工作台</a>。</p></html>')
+                        '<meta http-equiv="refresh" content="0;url=../pl/"><title>退火光谱分析</title>'
+                        '<p>分峰与残差已并入 <a href="../pl/">退火光谱工作台</a>。</p></html>')
             (advanced/'index.html').write_bytes(redirect.encode())
-            links = '<a class="open" href="./pl/">打开 05 工作台 <span aria-hidden="true">→</span></a><a href="'+url(UNIFIED)+'">下载 Windows 离线包</a>'
+            links = '<a class="open" href="./pl/">打开工作台 <span aria-hidden="true">→</span></a><a href="'+url(UNIFIED)+'">下载 Windows 离线包</a>'
         else:
             # Old tags retain their original handoff, dedicated tools and downloads.
             build_id=extract_advanced(folder/ADVANCED,advanced)
