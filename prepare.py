@@ -195,7 +195,8 @@ def build(folder,dest,repo):
         landing=Path(__file__).with_name('index.html').read_text(encoding='utf-8')
         if FILM not in files:
             landing=once(landing,'<section id="film">','<section id="film" hidden>')
-        for name,value in {'@@FILM_LINKS@@':film_links, '@@FILM_BUILD@@':film_build or '', '@@LINKS@@':links,
+        for name,value in {'@@PORTAL_RELEASE@@':meta['tag_name'],
+                           '@@FILM_LINKS@@':film_links, '@@FILM_BUILD@@':film_build or '', '@@LINKS@@':links,
                            '@@RELEASE@@':html.escape(meta['html_url'],quote=True),'@@TAG@@':meta['tag_name']}.items():
             landing=once(landing,name,value)
         (tree/'index.html').write_bytes(landing.encode())

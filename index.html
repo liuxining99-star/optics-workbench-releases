@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<meta name="optics-release" content="@@PORTAL_RELEASE@@">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>光谱分析工作台</title>
 <style>
@@ -32,6 +33,7 @@ a:focus-visible{outline:3px solid #c7600c;outline-offset:4px}
 footer{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:14px;margin:26px 4px 0;font-size:14px}
 footer p{font-size:14px;max-width:740px}
 footer a{line-height:1.8}
+#entry-status{display:block;text-align:right;font-size:13px;color:#365679}
 </style>
 </head>
 <body>
@@ -83,7 +85,8 @@ footer a{line-height:1.8}
 </div>
 <footer>
   <p>点「打开工作台」即可在线使用。工程保存在当前浏览器，更换设备或入口前请先导出。<br>离线包请完整解压后运行启动程序。Origin 原生联动需要 Windows 电脑和配套助手。</p>
-  <a href="@@RELEASE@@">@@TAG@@ · 更新说明与校验值</a>
+  <div><a href="@@RELEASE@@">@@TAG@@ · 更新说明与校验值</a>
+    <span id="entry-status" role="status"></span></div>
 </footer>
 </main>
 <script>
@@ -93,6 +96,62 @@ if(published&&/^[a-f0-9]{24}$/.test(installed||'')){
   const msg=document.getElementById('local-check');
   msg.textContent=installed===published?'你的本机包与当前公开版一致。':'本机版本与公开版不同。请先保存工程，再下载离线包。';
   msg.hidden=false;
+}
+// Keep bookmarks and project storage on this origin. Only the idle chooser
+// revalidates itself. Each application owns its own update / save policy.
+const current=document.querySelector('meta[name="optics-release"]').content;
+const statusLine=document.getElementById('entry-status');
+const url=new URL(location.href);
+const retried=url.searchParams.has('_entry');
+if(retried){
+  url.searchParams.delete('_entry');
+  history.replaceState(history.state,'',url);
+}
+function pin(tag){
+  for(const name of ['film','pl']){
+    const link=document.querySelector('#'+name+' a.open');
+    if(link&&link.origin===location.origin) link.href='./'+name+'/?v='+encodeURIComponent(tag);
+  }
+}
+pin(current);
+let checking=false, checkedAt=0, refreshed=retried;
+async function checkEntry(){
+  if(checking||document.hidden||Date.now()-checkedAt<30000)return;
+  checking=true;
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),8000);
+  try{
+    const res=await fetch('./version.json?check='+Date.now(),{
+      cache:'no-store',credentials:'omit',redirect:'error',signal:controller.signal
+    });
+    if(!res.ok)throw Error();
+    const {release,film_build,workbench_build}=await res.json();
+    if(typeof release!=='string'||!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,100}$/.test(release)||
+       !film_build||!workbench_build)throw Error();
+    pin(release);
+    if(release===current){
+      statusLine.textContent='';
+    }else if(!refreshed){
+      refreshed=true;
+      const next=new URL(location.href);
+      next.searchParams.set('_entry',release+'-'+Date.now());
+      location.replace(next);
+    }else{
+      statusLine.textContent='首页更新中，可直接打开工作台。';
+    }
+  }catch{
+    statusLine.textContent='暂时无法核对新版，可继续打开工作台。';
+  }finally{
+    clearTimeout(timer);
+    checkedAt=Date.now();
+    checking=false;
+  }
+}
+if(published){
+  checkEntry();
+  addEventListener('pageshow',checkEntry);
+  document.addEventListener('visibilitychange',checkEntry);
+  setInterval(checkEntry,300000);
 }
 </script>
 </body>

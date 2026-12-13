@@ -62,7 +62,7 @@ jobs:
         id: expected
         run: |
           echo "checker=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          python3 verify_pages.py prepare "$RUNNER_TEMP/public-site" >> "$GITHUB_OUTPUT"
+          python3 verify_pages.py prepare "$RUNNER_TEMP/public-site" --repository "$GITHUB_REPOSITORY" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ${{ runner.temp }}/public-site

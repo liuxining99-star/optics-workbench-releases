@@ -113,6 +113,8 @@ class Packages(unittest.TestCase):
             self.assertFalse(any(dst.rglob('*.cs')))
             landing=(dst/'index.html').read_text(encoding='utf-8')
             self.assertIn('href="./pl/"',landing)
+            self.assertIn('name="optics-release" content="v1"',landing)
+            self.assertIn('./version.json?check=',landing)
             self.assertNotIn('advanced/',landing)
             self.assertNotIn('@@',landing)
             for name in [FILM,UNIFIED]:
@@ -132,6 +134,22 @@ class Packages(unittest.TestCase):
                     verify_pages.verify('', film, expected,
                                         get=lambda name: b'previous release' if name==missing else serve(name),
                                         delays=(0,))
+
+    def test_existing_public_bookmarks_are_required_before_deployment(self):
+        with tempfile.TemporaryDirectory() as d:
+            src, dst = Path(d), Path(d)/'pages'
+            fixture_release(src)
+            build(src,dst,REPO)
+            repo = 'liuxining99-star/optics-workbench-releases'
+            verify_pages.check_bookmarks(dst, repo)
+            with self.assertRaises(ValueError):
+                verify_pages.check_bookmarks(dst, 'other/renamed')
+            index = dst / 'index.html'
+            page = index.read_text(encoding='utf-8')
+            for token in ('./film/', './pl/', 'name="optics-release"'):
+                index.write_text(page.replace(token,'other'),encoding='utf-8')
+                with self.assertRaises(ValueError):
+                    verify_pages.check_bookmarks(dst, repo)
 
     def test_helper_must_be_complete_and_compatible(self):
         with tempfile.TemporaryDirectory() as d:

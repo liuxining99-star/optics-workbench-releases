@@ -1,5 +1,7 @@
 # 光谱分析工作台
 
+请收藏下方的「选择工作台」。发布新版时沿用同一个合集网址和两个应用路径，首页会自动检查版本。Windows 离线包单独更新。
+
 [选择工作台](https://liuxining99-star.github.io/optics-workbench-releases/) · [打开膜厚分析](https://liuxining99-star.github.io/optics-workbench-releases/film/) · [打开退火光谱分析](https://liuxining99-star.github.io/optics-workbench-releases/pl/) · [发行记录](https://github.com/liuxining99-star/optics-workbench-releases/releases)
 
 | 工作台 | 用途 | Windows 离线包 |

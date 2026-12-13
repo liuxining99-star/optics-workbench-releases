@@ -2,6 +2,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from http.client import HTTPException
+from html.parser import HTMLParser
 from pathlib import Path
 from time import sleep
 from urllib.request import Request, urlopen
@@ -10,6 +11,7 @@ import json
 import re
 
 BASE = ('', 'pl/', 'advanced/', 'version.json')
+PUBLIC_REPOSITORY = 'liuxining99-star/optics-workbench-releases'
 UNIFIED = ('film/', 'film/release.json', 'film/film-manifest.json',
            'film/boot.js', 'film/isolation.js', 'film/downloads/origin-helper.json',
            'pl/workbench.js', 'pl/workbench-manifest.json')
@@ -33,6 +35,36 @@ def fingerprint(targets, read):
     with ThreadPoolExecutor(max_workers=4) as pool:
         measured = dict(pool.map(measure, targets))
     return sha256(json.dumps(measured, sort_keys=True).encode()).hexdigest()
+
+
+class EntryCheck(HTMLParser):
+    """Bookmarks are part of the public contract, independently of the build fingerprint."""
+    def __init__(self):
+        super().__init__()
+        self.links = []
+        self.version = None
+
+    def handle_starttag(self, tag, attrs):
+        attr = dict(attrs)
+        if tag == 'base' or (tag == 'meta' and attr.get('http-equiv', '').lower() == 'refresh'):
+            raise ValueError('The workbench chooser may not redirect bookmarks')
+        if tag == 'meta' and attr.get('name') == 'optics-release':
+            self.version = attr.get('content')
+        if tag == 'a' and 'open' in attr.get('class', '').split():
+            self.links.append(attr.get('href'))
+
+
+def check_bookmarks(directory, repository):
+    if repository != PUBLIC_REPOSITORY:
+        raise ValueError('Unexpected public workbench host or path')
+    identity = json.loads((directory / 'version.json').read_bytes())
+    portal = EntryCheck()
+    portal.feed((directory / 'index.html').read_text(encoding='utf-8'))
+    portal.close()
+    if (not identity.get('film_build') or not identity.get('workbench_build')
+            or not portal.version or portal.version != identity['release']
+            or sorted(portal.links) != ['./film/', './pl/']):
+        raise ValueError('Both permanent web entry points are required on the original chooser')
 
 
 def local(directory):
@@ -78,12 +110,14 @@ if __name__ == '__main__':
     sub = parser.add_subparsers(dest='command', required=True)
     prepare = sub.add_parser('prepare')
     prepare.add_argument('directory', type=Path)
+    prepare.add_argument('--repository', required=True)
     check = sub.add_parser('check')
     check.add_argument('repository')
     check.add_argument('fingerprint')
     check.add_argument('--film', default='')
     opts = parser.parse_args()
     if opts.command == 'prepare':
+        check_bookmarks(opts.directory, opts.repository)
         film, signature = local(opts.directory)
         print(f'film={film}\nfingerprint={signature}')
     else:
