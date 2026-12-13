@@ -60,7 +60,8 @@ footer a{line-height:1.8}
   <div class="body">
     <h2>膜厚分析</h2>
     <p>用反射光谱拟合膜厚或折射率，检查干涉信号与候选解。在光学模拟中搭建膜系，对照实测光谱。</p>
-    <nav aria-label="膜厚分析"><a class="open" href="@@FILM@@">下载 Windows 版 <span aria-hidden="true">↓</span></a></nav>
+    <p id="local-check" role="status" hidden></p>
+    <nav aria-label="膜厚分析">@@FILM_LINKS@@</nav>
   </div>
 </section>
 <section id="pl">
@@ -81,9 +82,18 @@ footer a{line-height:1.8}
 </section>
 </div>
 <footer>
-  <p>Windows 版请完整解压后运行启动程序。更换浏览器或设备前请先导出工程。<br>Origin 原生联动需要安装 Origin 的 Windows 电脑和配套助手。</p>
+  <p>点「打开工作台」即可在线使用。工程保存在当前浏览器，更换设备或入口前请先导出。<br>离线包请完整解压后运行启动程序。Origin 原生联动需要 Windows 电脑和配套助手。</p>
   <a href="@@RELEASE@@">@@TAG@@ · 更新说明与校验值</a>
 </footer>
 </main>
+<script>
+const installed=new URLSearchParams(location.search).get('film');
+const published='@@FILM_BUILD@@';
+if(published&&/^[a-f0-9]{24}$/.test(installed||'')){
+  const msg=document.getElementById('local-check');
+  msg.textContent=installed===published?'你的本机包与当前公开版一致。':'本机版本与公开版不同。请先保存工程，再下载离线包。';
+  msg.hidden=false;
+}
+</script>
 </body>
 </html>

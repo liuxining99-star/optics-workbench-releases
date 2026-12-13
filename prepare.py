@@ -8,6 +8,7 @@ import shutil
 import stat
 import tempfile
 import zipfile
+from film_pages import extract_film
 from pathlib import Path, PurePosixPath
 
 REGULAR, ADVANCED, FILM, SUMS = "05-Workbench.html", "05-Advanced-Windows.zip", "04-Web-Windows.zip", "SHA256SUMS.txt"
@@ -142,7 +143,7 @@ def build(folder,dest,repo):
     downloads = [UNIFIED] if unified else [REGULAR, ADVANCED]
     for name in downloads + ([FILM] if FILM in files else []):
         require(sums.get(name)==files[name]['digest'][7:], "Checksum list differs from release metadata: "+name)
-    if (folder/FILM).exists() and FILM in files:
+    if unified or ((folder/FILM).exists() and FILM in files):
         read_checked(folder,FILM,files[FILM])
     for name in downloads:
         read_checked(folder,name,files[name])
@@ -155,11 +156,28 @@ def build(folder,dest,repo):
         pl.mkdir()
         def url(name):
             return html.escape(files[name]['browser_download_url'], quote=True)
+        film_build=None
+        film_links='<a class="open" href="'+url(FILM)+'">下载 Windows 版</a>' if FILM in files else ''
         if unified:
+            film_build=extract_film(folder/FILM,tree/'film',repo,meta['tag_name'])
+            film_links=('<a class="open" href="./film/">打开工作台 <span aria-hidden="true">→</span></a>'
+                        '<a href="'+url(FILM)+'">下载 Windows 离线包</a>')
             # The Pages workbench must match the offline manifest byte for byte.
             build_id=extract_site(folder/UNIFIED,pl,unified=True)
-            expected='https://github.com/'+repo+'/releases/latest/download/'+UNIFIED
-            require(expected in (pl/'index.html').read_text(encoding='utf-8'), "Missing unified download link")
+            page=(pl/'index.html').read_text(encoding='utf-8')
+            legacy='https://github.com/'+repo+'/releases/latest/download/'+UNIFIED
+            if legacy in page:
+                # Older ZIPs used latest. Adjust only that link during a rollback and
+                # recompute the served manifest without mutating the archived kit.
+                page=once(page,legacy,url(UNIFIED))
+                data=page.encode()
+                (pl/'index.html').write_bytes(data)
+                record=pl/'workbench-manifest.json'
+                manifest=json.loads(record.read_bytes())
+                manifest['files']['index.html']={'size':len(data),'sha256':digest(data)}
+                build_id=manifest['build']=digest(json.dumps(manifest['files'],sort_keys=True,separators=(',',':')).encode())
+                record.write_bytes(json.dumps(manifest,indent=2).encode())
+            require(url(UNIFIED) in page, 'Missing unified download link')
             redirect = ('<!doctype html><html lang="zh-CN"><meta charset="utf-8">'
                         '<meta http-equiv="refresh" content="0;url=../pl/"><title>退火光谱分析</title>'
                         '<p>分峰与残差已并入 <a href="../pl/">退火光谱工作台</a>。</p></html>')
@@ -177,14 +195,20 @@ def build(folder,dest,repo):
         landing=Path(__file__).with_name('index.html').read_text(encoding='utf-8')
         if FILM not in files:
             landing=once(landing,'<section id="film">','<section id="film" hidden>')
-        for name,value in {'@@FILM@@':url(FILM) if FILM in files else '#', '@@LINKS@@':links,
+        for name,value in {'@@FILM_LINKS@@':film_links, '@@FILM_BUILD@@':film_build or '', '@@LINKS@@':links,
                            '@@RELEASE@@':html.escape(meta['html_url'],quote=True),'@@TAG@@':meta['tag_name']}.items():
             landing=once(landing,name,value)
         (tree/'index.html').write_bytes(landing.encode())
         (tree/'.nojekyll').touch()
-        receipt={'release':meta['tag_name'],'download_sha256':{n:files[n]['digest'][7:] for n in downloads},
+        packages=downloads+([FILM] if FILM in files else [])
+        receipt={'release':meta['tag_name'],'download_sha256':{n:files[n]['digest'][7:] for n in packages},
+                 'downloads':{n:files[n]['browser_download_url'] for n in packages},
                  'online_html_sha256':digest((pl/'index.html').read_bytes()),
                  ('workbench_build' if unified else 'advanced_build'):build_id}
+        if film_build:
+            receipt['film_build']=film_build
+            receipt['film_manifest_sha256']=digest((tree/'film/film-manifest.json').read_bytes())
+            receipt['pl_manifest_sha256']=digest((pl/'workbench-manifest.json').read_bytes())
         (tree/'version.json').write_text(json.dumps(receipt,indent=2)+'\n',encoding='utf-8')
         tree.rename(dest)
     return receipt

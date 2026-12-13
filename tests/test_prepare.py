@@ -39,8 +39,25 @@ def zip_fixture(extra=None, changed=False, unified=False, marker=True):
     return out
 
 
+def film_fixture():
+    buf=io.BytesIO()
+    rid='a'*24
+    rt='/runtimes/'+'b'*24+'/'
+    base='public/releases/'+rid+'/'
+    with zipfile.ZipFile(buf,'w') as z:
+        z.writestr('Open04.exe',b'not for web')
+        z.writestr('public/release.json',json.dumps(dict(schema=1,id=rid,runtimeBase=rt)))
+        z.writestr('public/index.html','<script type="module" src="/releases/'+rid+'/static/app.js"></script><p id="startup-status"></p>')
+        z.writestr('public/validation.html','<a href="/">home</a>')
+        for n in ('pyodide.mjs','pyodide.asm.wasm'):
+            z.writestr('public'+rt+n,b'lib')
+        for n in ('static/app.js','science.zip','engine/houdu-simd.wasm','release-config.mjs','science-worker.mjs'):
+            z.writestr(base+n,b'files')
+        z.writestr('public/downloads/origin-helper.json',b'{}')
+    return buf.getvalue()
+
 def fixture_release(folder, unified=True, marker=True):
-    files = {FILM:b'film'}
+    files = {FILM:film_fixture()}
     if unified:
         files[UNIFIED] = zip_fixture(unified=True, marker=marker).getvalue()
     else:
@@ -52,7 +69,7 @@ def fixture_release(folder, unified=True, marker=True):
     files[SUMS] = ''.join(h(data)+'  '+name+'\n' for name,data in files.items()).encode()
     assets = []
     for name,data in files.items():
-        if name != FILM:  # 04 is linked, not copied to the Pages artifact.
+        if unified or name != FILM:
             (folder/name).write_bytes(data)
         assets.append({'name':name, 'state':'uploaded', 'size':len(data), 'digest':'sha256:'+h(data),
                        'browser_download_url':BASE+'download/v1/'+name})
@@ -69,7 +86,13 @@ class Packages(unittest.TestCase):
             fixture_release(src)
             receipt = build(src,dst,REPO)
             self.assertEqual(receipt,json.loads((dst/'version.json').read_bytes()))
-            self.assertEqual(receipt['download_sha256'],{UNIFIED:h((src/UNIFIED).read_bytes())})
+            self.assertEqual(receipt['download_sha256'],{k:h((src/k).read_bytes()) for k in (UNIFIED,FILM)})
+            self.assertIn('href="./film/"',(dst/'index.html').read_text())
+            self.assertIn('/public-workbenches/film/boot.js',(dst/'film/index.html').read_text())
+            self.assertNotIn('latest/download/',(dst/'pl/index.html').read_text())
+            self.assertIn(BASE+'download/v1/'+UNIFIED,(dst/'pl/index.html').read_text())
+            self.assertEqual(receipt['film_build'],'a'*24)
+            self.assertEqual(receipt['film_manifest_sha256'],h((dst/'film/film-manifest.json').read_bytes()))
             manifest=json.loads((dst/'pl/workbench-manifest.json').read_bytes())
             self.assertEqual(receipt['workbench_build'],manifest['build'])
             for name, ref in manifest['files'].items():
@@ -103,6 +126,17 @@ class Packages(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'download link'):
                 build(src,dst,REPO)
             self.assertFalse(dst.exists())
+
+    def test_required_film_kit(self):
+        for action in ('missing','modification'):
+            with tempfile.TemporaryDirectory() as d:
+                src=Path(d)
+                fixture_release(src)
+                if action=='missing':(src/FILM).unlink()
+                else:(src/FILM).write_bytes(b'123')
+                with self.assertRaisesRegex(ValueError,'size mismatch'):
+                    build(src,src/'pages',REPO)
+                self.assertFalse((src/'pages').exists())
 
     def test_reject_mixed_or_incomplete_release(self):
         with tempfile.TemporaryDirectory() as d:

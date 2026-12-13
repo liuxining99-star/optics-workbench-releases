@@ -44,9 +44,9 @@ jobs:
           fi
           tag="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["tag_name"])' "$RUNNER_TEMP/public-input/release.json")"
           [[ "$tag" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$ ]]
-          # Only the 05 browser files are served here. 04 stays a verified release link.
+          # Both sites come from the same verified release. Never serve the launchers.
           if python3 -c 'import json,sys; sys.exit(not any(a["name"]=="05-Workbench-Windows.zip" for a in json.load(open(sys.argv[1]))["assets"]))' "$RUNNER_TEMP/public-input/release.json"; then
-            patterns=(--pattern '05-Workbench-Windows.zip')
+            patterns=(--pattern '05-Workbench-Windows.zip' --pattern '04-Web-Windows.zip')
           else
             patterns=(--pattern '05-Workbench.html' --pattern '05-Advanced-Windows.zip')
           fi
