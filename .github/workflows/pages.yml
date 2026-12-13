@@ -19,6 +19,10 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      checker: ${{ steps.expected.outputs.checker }}
+      film: ${{ steps.expected.outputs.film }}
+      fingerprint: ${{ steps.expected.outputs.fingerprint }}
     permissions:
       contents: read
     steps:
@@ -54,6 +58,11 @@ jobs:
             "${patterns[@]}" --pattern 'SHA256SUMS.txt'
       - name: Build static site from verified assets
         run: python3 prepare.py "$RUNNER_TEMP/public-input" "$RUNNER_TEMP/public-site" --repository "$GITHUB_REPOSITORY"
+      - name: Bind public checks to the exact files being uploaded
+        id: expected
+        run: |
+          echo "checker=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          python3 verify_pages.py prepare "$RUNNER_TEMP/public-site" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ${{ runner.temp }}/public-site
@@ -71,3 +80,19 @@ jobs:
       - name: Deploy verified site
         id: publish
         uses: actions/deploy-pages@v4
+  verify:
+    needs: [build, deploy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.build.outputs.checker }}
+          persist-credentials: false
+      - name: Check public entry points and startup files without signing in
+        env:
+          EXPECTED: ${{ needs.build.outputs.fingerprint }}
+          FILM: ${{ needs.build.outputs.film }}
+        run: python3 verify_pages.py check "$GITHUB_REPOSITORY" "$EXPECTED" --film "$FILM"

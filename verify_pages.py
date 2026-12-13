@@ -1,0 +1,93 @@
+"""Compare public entry points with the exact Pages artifact from this run."""
+from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
+from http.client import HTTPException
+from pathlib import Path
+from time import sleep
+from urllib.request import Request, urlopen
+import argparse
+import json
+import re
+
+BASE = ('', 'pl/', 'advanced/', 'version.json')
+UNIFIED = ('film/', 'film/release.json', 'film/film-manifest.json',
+           'film/boot.js', 'film/isolation.js', 'film/downloads/origin-helper.json',
+           'pl/workbench.js', 'pl/workbench-manifest.json')
+
+
+def paths(film):
+    if not film:
+        return BASE
+    if not re.fullmatch('[0-9a-f]{24}', film):
+        raise ValueError('Invalid film build')
+    root = 'film/releases/' + film + '/'
+    return BASE + UNIFIED + (root + 'static/app.js', root + 'science-worker.mjs')
+
+
+def fingerprint(targets, read):
+    def measure(name):
+        data = read(name)
+        if not data:
+            raise ValueError('Empty response at /' + name)
+        return name, sha256(data).hexdigest()
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        measured = dict(pool.map(measure, targets))
+    return sha256(json.dumps(measured, sort_keys=True).encode()).hexdigest()
+
+
+def local(directory):
+    manifest = json.loads((directory / 'version.json').read_bytes())
+    film = manifest.get('film_build', '')
+    if ('workbench_build' in manifest) != bool(film):
+        raise ValueError('Missing paired build identity')
+    def read(name):
+        path = name if name and not name.endswith('/') else name + 'index.html'
+        return (directory / path).read_bytes()
+    return film, fingerprint(paths(film), read)
+
+
+def download(url):
+    request = Request(url, headers={'Cache-Control': 'no-cache', 'User-Agent': 'Optics-release-check'})
+    with urlopen(request, timeout=15) as response:
+        if response.status != 200 or response.geturl() != url:
+            raise ValueError('Unexpected response at ' + url)
+        data = response.read(12 * 1024**2 + 1)
+        if len(data) > 12 * 1024**2:
+            raise ValueError('Oversized startup file at ' + url)
+        return data
+
+
+def verify(root, film, expected, get=download, delays=(0, 8, 15, 30, 60)):
+    targets = paths(film)
+    for delay in delays:
+        if delay:
+            sleep(delay)
+        try:
+            actual = fingerprint(targets, lambda n: get(root + n))
+            if actual == expected:
+                print(f'Verified {len(targets)} public responses against this deployment.')
+                return
+            print('The public site does not yet match the uploaded Pages artifact.', flush=True)
+        except (OSError, HTTPException, ValueError) as error:
+            print('Public check failed:', error, flush=True)
+    raise RuntimeError('Public Pages did not serve this deployment. Inspect the site before announcing it.')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest='command', required=True)
+    prepare = sub.add_parser('prepare')
+    prepare.add_argument('directory', type=Path)
+    check = sub.add_parser('check')
+    check.add_argument('repository')
+    check.add_argument('fingerprint')
+    check.add_argument('--film', default='')
+    opts = parser.parse_args()
+    if opts.command == 'prepare':
+        film, signature = local(opts.directory)
+        print(f'film={film}\nfingerprint={signature}')
+    else:
+        if not re.fullmatch('[a-zA-Z0-9-]+/[a-zA-Z0-9._-]+', opts.repository):
+            raise ValueError('Invalid repository')
+        owner, project = opts.repository.split('/')
+        verify('https://' + owner.lower() + '.github.io/' + project + '/', opts.film, opts.fingerprint)

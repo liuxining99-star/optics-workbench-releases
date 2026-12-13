@@ -5,6 +5,8 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from film_pages import film_compatibility
+import verify_pages
 
 from prepare import (ADVANCED, FILM, REGULAR, SUMS, UNIFIED, WRAPPERS, UNIFIED_WRAPPERS,
                      asset_table, build, checksums, extract_advanced, extract_site)
@@ -46,14 +48,19 @@ def film_fixture():
     base='public/releases/'+rid+'/'
     with zipfile.ZipFile(buf,'w') as z:
         z.writestr('Open04.exe',b'not for web')
-        z.writestr('public/release.json',json.dumps(dict(schema=1,id=rid,runtimeBase=rt)))
+        data=dict(format=1,reader=1,writer=1,minReader=1,minWriter=1)
+        z.writestr('public/release.json',json.dumps(dict(schema=1,id=rid,runtimeBase=rt,data=data)))
         z.writestr('public/index.html','<script type="module" src="/releases/'+rid+'/static/app.js"></script><p id="startup-status"></p>')
         z.writestr('public/validation.html','<a href="/">home</a>')
         for n in ('pyodide.mjs','pyodide.asm.wasm'):
             z.writestr('public'+rt+n,b'lib')
         for n in ('static/app.js','science.zip','engine/houdu-simd.wasm','release-config.mjs','science-worker.mjs'):
             z.writestr(base+n,b'files')
-        z.writestr('public/downloads/origin-helper.json',b'{}')
+        part=dict(file='origin-helper-000.bin',sha256=h(b'kit'),bytes=3)
+        z.writestr('public/downloads/'+part['file'],b'kit')
+        z.writestr('public/downloads/origin-helper.json',json.dumps(dict(
+            helperVersion='0.3.3',protocolVersion=1,bytes=3,sha256=part['sha256'],parts=[part],
+            archiveCompatibility=dict(format='houdu-qt-experiment',read=[1],write=1))))
     return buf.getvalue()
 
 def fixture_release(folder, unified=True, marker=True):
@@ -92,6 +99,8 @@ class Packages(unittest.TestCase):
             self.assertNotIn('latest/download/',(dst/'pl/index.html').read_text())
             self.assertIn(BASE+'download/v1/'+UNIFIED,(dst/'pl/index.html').read_text())
             self.assertEqual(receipt['film_build'],'a'*24)
+            self.assertEqual(receipt['film_compatibility']['protocol'],1)
+            self.assertNotIn(b'\r',(dst/'version.json').read_bytes())
             self.assertEqual(receipt['film_manifest_sha256'],h((dst/'film/film-manifest.json').read_bytes()))
             manifest=json.loads((dst/'pl/workbench-manifest.json').read_bytes())
             self.assertEqual(receipt['workbench_build'],manifest['build'])
@@ -108,6 +117,38 @@ class Packages(unittest.TestCase):
             self.assertNotIn('@@',landing)
             for name in [FILM,UNIFIED]:
                 self.assertIn(BASE+'download/v1/'+name,landing)
+
+    def test_public_check_rejects_stale_and_incomplete_service(self):
+        with tempfile.TemporaryDirectory() as d:
+            src, dst = Path(d), Path(d)/'pages'
+            fixture_release(src)
+            build(src,dst,REPO)
+            film, expected = verify_pages.local(dst)
+            def serve(name):
+                return (dst / (name+'index.html' if not name or name.endswith('/') else name)).read_bytes()
+            verify_pages.verify('', film, expected, get=serve, delays=(0,))
+            for missing in ('film/', 'pl/', 'film/isolation.js', 'version.json'):
+                with self.subTest(missing=missing), self.assertRaises(RuntimeError):
+                    verify_pages.verify('', film, expected,
+                                        get=lambda name: b'previous release' if name==missing else serve(name),
+                                        delays=(0,))
+
+    def test_helper_must_be_complete_and_compatible(self):
+        with tempfile.TemporaryDirectory() as d:
+            src, dst = Path(d), Path(d)/'pages'
+            fixture_release(src)
+            build(src,dst,REPO)
+            root=dst/'film'
+            path=root/'downloads/origin-helper.json'
+            meta=json.loads(path.read_bytes())
+            for change in (dict(sha256='0'*64),dict(protocolVersion=2),dict(parts=[])):
+                path.write_bytes(json.dumps({**meta,**change}).encode())
+                with self.assertRaises(ValueError):
+                    film_compatibility(root)
+            path.write_bytes(json.dumps(meta).encode())
+            (root/'downloads/origin-helper-000.bin').write_bytes(b'bad')
+            with self.assertRaisesRegex(ValueError,'Invalid helper part'):
+                film_compatibility(root)
 
     def test_old_two_workbench_release_can_be_restored(self):
         with tempfile.TemporaryDirectory() as d:

@@ -10,6 +10,38 @@ def require(ok, why):
     if not ok:
         raise ValueError(why)
 
+def film_compatibility(dest):
+    """Validate the same transport and project formats that this client accepts."""
+    data = json.loads((dest/'release.json').read_bytes()).get('data')
+    require(isinstance(data, dict) and
+            all(type(data.get(k)) is int and data[k] >= 1 for k in
+                ('format', 'reader', 'writer', 'minReader', 'minWriter')) and
+            data['reader'] >= data['minReader'] and data['writer'] >= data['minWriter'],
+            'Invalid film data format')
+    downloads = dest/'downloads'
+    helper = json.loads((downloads/'origin-helper.json').read_bytes())
+    archive = helper.get('archiveCompatibility')
+    require(helper.get('protocolVersion') == 1 and type(helper['protocolVersion']) is int and
+            re.fullmatch(r'\d+\.\d+\.\d+(?:[-+][\w.-]+)?', helper.get('helperVersion','')) and
+            isinstance(archive, dict) and archive.get('format') == 'houdu-qt-experiment' and
+            isinstance(archive.get('read'), list) and all(type(x) is int for x in archive['read']) and
+            1 in archive['read'] and type(archive.get('write')) is int and archive['write'] == 1,
+            'Incompatible film helper')
+    parts = helper.get('parts')
+    require(isinstance(parts, list) and 0 < len(parts) < 900, 'Invalid helper parts')
+    names = [f'origin-helper-{i:03}.bin' for i in range(len(parts))]
+    require({p.name for p in downloads.glob('*.bin')} == set(names), 'Incomplete helper files')
+    checksum, total = hashlib.sha256(), 0
+    for name, part in zip(names, parts):
+        payload = (downloads/name).read_bytes()
+        require(part.get('file') == name and len(payload) == part.get('bytes') and
+                hashlib.sha256(payload).hexdigest() == part.get('sha256'), 'Invalid helper part')
+        checksum.update(payload)
+        total += len(payload)
+    require(total > 0 and total == helper.get('bytes') and checksum.hexdigest() == helper.get('sha256'),
+            'Invalid assembled helper')
+    return dict(data=data, archive=archive, helper=helper['helperVersion'], protocol=helper['protocolVersion'])
+
 def mount_text(text, prefix, build):
     # Keep virtual API paths, scientific inputs, third-party URLs and licence text intact.
     text = re.sub(r'''(["'])(/)(?=(?:static/|validation[.]html|release[.]json|releases/|downloads/|[?]project=))''',

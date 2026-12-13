@@ -8,7 +8,7 @@ import shutil
 import stat
 import tempfile
 import zipfile
-from film_pages import extract_film
+from film_pages import extract_film, film_compatibility
 from pathlib import Path, PurePosixPath
 
 REGULAR, ADVANCED, FILM, SUMS = "05-Workbench.html", "05-Advanced-Windows.zip", "04-Web-Windows.zip", "SHA256SUMS.txt"
@@ -207,9 +207,10 @@ def build(folder,dest,repo):
                  ('workbench_build' if unified else 'advanced_build'):build_id}
         if film_build:
             receipt['film_build']=film_build
+            receipt['film_compatibility']=film_compatibility(tree/'film')
             receipt['film_manifest_sha256']=digest((tree/'film/film-manifest.json').read_bytes())
             receipt['pl_manifest_sha256']=digest((pl/'workbench-manifest.json').read_bytes())
-        (tree/'version.json').write_text(json.dumps(receipt,indent=2)+'\n',encoding='utf-8')
+        (tree/'version.json').write_bytes((json.dumps(receipt,indent=2)+'\n').encode('utf-8'))
         tree.rename(dest)
     return receipt
 
