@@ -17,13 +17,19 @@ UNIFIED = ('film/', 'film/release.json', 'film/film-manifest.json',
            'pl/workbench.js', 'pl/workbench-manifest.json')
 
 
-def paths(film):
+def paths(film, previous=''):
     if not film:
         return BASE
     if not re.fullmatch('[0-9a-f]{24}', film):
         raise ValueError('Invalid film build')
     root = 'film/releases/' + film + '/'
-    return BASE + UNIFIED + (root + 'static/app.js', root + 'science-worker.mjs')
+    targets = BASE + UNIFIED + (root + 'static/app.js', root + 'science-worker.mjs')
+    if previous:
+        if not re.fullmatch('[0-9a-f]{24}', previous) or previous == film:
+            raise ValueError('Invalid previous build')
+        prior = 'film/releases/' + previous + '/'
+        targets += tuple(prior + item for item in ('static/app.js','static/optics.js','science-worker.mjs'))
+    return targets
 
 
 def fingerprint(targets, read):
@@ -75,7 +81,7 @@ def local(directory):
     def read(name):
         path = name if name and not name.endswith('/') else name + 'index.html'
         return (directory / path).read_bytes()
-    return film, fingerprint(paths(film), read)
+    return film, fingerprint(paths(film, manifest.get('previous_film',{}).get('build','')), read)
 
 
 def download(url):
@@ -89,8 +95,8 @@ def download(url):
         return data
 
 
-def verify(root, film, expected, get=download, delays=(0, 8, 15, 30, 60)):
-    targets = paths(film)
+def verify(root, film, expected, get=download, delays=(0, 8, 15, 30, 60), previous=''):
+    targets = paths(film, previous)
     for delay in delays:
         if delay:
             sleep(delay)
@@ -115,13 +121,17 @@ if __name__ == '__main__':
     check.add_argument('repository')
     check.add_argument('fingerprint')
     check.add_argument('--film', default='')
+    check.add_argument('--previous', default='')
     opts = parser.parse_args()
     if opts.command == 'prepare':
         check_bookmarks(opts.directory, opts.repository)
         film, signature = local(opts.directory)
+        prior = json.loads((opts.directory/'version.json').read_bytes()).get('previous_film',{})
+        print('previous=' + prior.get('build',''))
         print(f'film={film}\nfingerprint={signature}')
     else:
         if not re.fullmatch('[a-zA-Z0-9-]+/[a-zA-Z0-9._-]+', opts.repository):
             raise ValueError('Invalid repository')
         owner, project = opts.repository.split('/')
-        verify('https://' + owner.lower() + '.github.io/' + project + '/', opts.film, opts.fingerprint)
+        verify('https://' + owner.lower() + '.github.io/' + project + '/', opts.film, opts.fingerprint,
+               previous=opts.previous)

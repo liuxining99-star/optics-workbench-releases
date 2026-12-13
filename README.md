@@ -11,6 +11,8 @@
 
 在线版可直接用电脑浏览器打开。原来的高级拟合书签会转到退火光谱工作台。换网址、浏览器或电脑前，请先导出工程，在新位置重新导入。使用 Origin 原生联动需要安装 Origin 的 Windows 电脑和配套助手。
 
+更新时会保留上一版膜厚工作台的计算和绘图文件。已有标签页可继续使用，完成当前任务并导出工程后再加载新版。
+
 Windows 离线包请解压到新目录，打开启动器并保留窗口。说明中的 127.0.0.1 只在这台电脑启动离线包期间有效。
 
 下载后可用[发行文件 SHA-256 校验值](https://github.com/liuxining99-star/optics-workbench-releases/releases/latest/download/SHA256SUMS.txt)核对压缩包。

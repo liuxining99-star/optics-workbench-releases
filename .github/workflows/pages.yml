@@ -22,6 +22,7 @@ jobs:
     outputs:
       checker: ${{ steps.expected.outputs.checker }}
       film: ${{ steps.expected.outputs.film }}
+      previous: ${{ steps.expected.outputs.previous }}
       fingerprint: ${{ steps.expected.outputs.fingerprint }}
     permissions:
       contents: read
@@ -58,6 +59,10 @@ jobs:
             "${patterns[@]}" --pattern 'SHA256SUMS.txt'
       - name: Build static site from verified assets
         run: python3 prepare.py "$RUNNER_TEMP/public-input" "$RUNNER_TEMP/public-site" --repository "$GITHUB_REPOSITORY"
+      - name: Retain immutable files needed by previously opened workbenches
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 previous.py "$RUNNER_TEMP/public-site"
       - name: Bind public checks to the exact files being uploaded
         id: expected
         run: |
@@ -95,4 +100,5 @@ jobs:
         env:
           EXPECTED: ${{ needs.build.outputs.fingerprint }}
           FILM: ${{ needs.build.outputs.film }}
-        run: python3 verify_pages.py check "$GITHUB_REPOSITORY" "$EXPECTED" --film "$FILM"
+          PREVIOUS: ${{ needs.build.outputs.previous }}
+        run: python3 verify_pages.py check "$GITHUB_REPOSITORY" "$EXPECTED" --film "$FILM" --previous "$PREVIOUS"

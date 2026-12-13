@@ -7,6 +7,7 @@ import zipfile
 from pathlib import Path
 from film_pages import film_compatibility
 import verify_pages
+from previous import prior_identity, retain
 
 from prepare import (ADVANCED, FILM, REGULAR, SUMS, UNIFIED, WRAPPERS, UNIFIED_WRAPPERS,
                      asset_table, build, checksums, extract_advanced, extract_site)
@@ -41,9 +42,8 @@ def zip_fixture(extra=None, changed=False, unified=False, marker=True):
     return out
 
 
-def film_fixture():
+def film_fixture(rid='a'*24):
     buf=io.BytesIO()
-    rid='a'*24
     rt='/runtimes/'+'b'*24+'/'
     base='public/releases/'+rid+'/'
     with zipfile.ZipFile(buf,'w') as z:
@@ -54,7 +54,7 @@ def film_fixture():
         z.writestr('public/validation.html','<a href="/">home</a>')
         for n in ('pyodide.mjs','pyodide.asm.wasm'):
             z.writestr('public'+rt+n,b'lib')
-        for n in ('static/app.js','science.zip','engine/houdu-simd.wasm','release-config.mjs','science-worker.mjs'):
+        for n in ('static/app.js','static/optics.js','science.zip','engine/houdu-simd.wasm','release-config.mjs','science-worker.mjs'):
             z.writestr(base+n,b'files')
         part=dict(file='origin-helper-000.bin',sha256=h(b'kit'),bytes=3)
         z.writestr('public/downloads/'+part['file'],b'kit')
@@ -87,6 +87,35 @@ def fixture_release(folder, unified=True, marker=True):
 
 
 class Packages(unittest.TestCase):
+    def test_previous_build_survives_refresh_and_rollback_without_replacing_the_entry(self):
+        with tempfile.TemporaryDirectory() as d:
+            src, dst = Path(d), Path(d)/'pages'
+            fixture_release(src)
+            candidate=build(src,dst,REPO)
+            old=src/'previous.zip'
+            old.write_bytes(film_fixture('c'*24))
+            live=dict(film_build='c'*24,release='v2',download_sha256={FILM:h(old.read_bytes())})
+            previous=prior_identity(live,candidate)
+            self.assertEqual(prior_identity(dict(candidate,previous_film=previous),candidate),previous)
+            with self.assertRaises(ValueError):
+                retain(dst,dict(previous,sha256='0'*64),old)
+            with self.assertRaises(ValueError):
+                retain(dst,dict(previous,build='d'*24),old)
+            entry=(dst/'film/index.html').read_bytes()
+            retain(dst,previous,old)
+            self.assertEqual((dst/'film/index.html').read_bytes(),entry)
+            manifest=json.loads((dst/'film/film-manifest.json').read_bytes())
+            self.assertEqual(manifest['build'],'a'*24)
+            self.assertIn('releases/'+'c'*24+'/static/optics.js',manifest['files'])
+            self.assertFalse(any(dst.rglob('*.exe')))
+            film,signature=verify_pages.local(dst)
+            def get(name):
+                return (dst/(name+'index.html' if not name or name.endswith('/') else name)).read_bytes()
+            verify_pages.verify('',film,signature,get=get,delays=(0,),previous='c'*24)
+            with self.assertRaises(RuntimeError):
+                verify_pages.verify('',film,signature,get=lambda n:b'error' if n.endswith('optics.js') else get(n),
+                                    delays=(0,),previous='c'*24)
+
     def test_unified_site_matches_offline_and_has_only_one_entry(self):
         with tempfile.TemporaryDirectory() as d:
             src, dst = Path(d), Path(d)/'pages'
@@ -174,6 +203,8 @@ class Packages(unittest.TestCase):
             fixture_release(src,unified=False)
             receipt=build(src,dst,REPO)
             self.assertIn('advanced_build',receipt)
+            self.assertIsNone(prior_identity(receipt, dict(film_build='a'*24)))
+            self.assertIsNone(prior_identity(dict(film_build='a'*24), receipt))
             self.assertEqual((dst/'advanced/downloads/PL05-Advanced.zip').read_bytes(),(src/ADVANCED).read_bytes())
             self.assertIn('href="../advanced/"',(dst/'pl/index.html').read_text(encoding='utf-8'))
             self.assertIn('href="./advanced/"',(dst/'index.html').read_text(encoding='utf-8'))
