@@ -18,5 +18,5 @@ Windows 离线包请解压到新目录，打开启动器并保留窗口。说明
 下载后可用[发行文件 SHA-256 校验值](https://github.com/liuxining99-star/optics-workbench-releases/releases/latest/download/SHA256SUMS.txt)核对压缩包。
 
 <!-- optics-release-version -->
-本次发行 [v2026.12.15-optics.8](https://github.com/liuxining99-star/optics-workbench-releases/releases/tag/v2026.12.15-optics.8)。校验清单 SHA-256 为 `fda7d6ace8ab49d304888a48b785199f5394c12355d92d9bdcd3fde36da55245`。
+本次发行 [v2026.12.16-optics.1](https://github.com/liuxining99-star/optics-workbench-releases/releases/tag/v2026.12.16-optics.1)。校验清单 SHA-256 为 `0d55e3791454d1aa7773aa07ec4368c625a0240281a593b4afa122f04c1c3f2d`。
 <!-- /optics-release-version -->
