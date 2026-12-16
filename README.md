@@ -1,8 +1,18 @@
 # 光谱分析工作台
 
-请收藏下方的「选择工作台」。发布新版时沿用同一个合集网址和两个应用路径，首页会自动检查版本。Windows 离线包单独更新。
+[进入合并工作台](https://liuxining99-star.github.io/optics-workbench-releases/workspace/) · [原合集与下载](https://liuxining99-star.github.io/optics-workbench-releases/) · [独立膜厚分析](https://liuxining99-star.github.io/optics-workbench-releases/film/) · [独立退火光谱](https://liuxining99-star.github.io/optics-workbench-releases/pl/) · [发行记录](https://github.com/liuxining99-star/optics-workbench-releases/releases)
 
-[选择工作台](https://liuxining99-star.github.io/optics-workbench-releases/) · [打开膜厚分析](https://liuxining99-star.github.io/optics-workbench-releases/film/) · [打开退火光谱分析](https://liuxining99-star.github.io/optics-workbench-releases/pl/) · [发行记录](https://github.com/liuxining99-star/optics-workbench-releases/releases)
+两种分析可以在同一标签页切换。首次使用某个模块时才会加载它。切换会保留本页已打开的实验、选区、图表和正在进行的计算，关闭或刷新前请分别保存工程。
+
+| 操作 | 位置 |
+| --- | --- |
+| 切换模块 | 左上角的「膜厚分析」「退火光谱」，或按 `Alt+1`、`Alt+2` |
+| 打开工程 | 点击左上角光谱图标，选「打开工程」，或按 `Ctrl+O`。膜厚使用 `.houduqt`，退火使用受支持的 `.plproj`、`.json` 和 `.tar` 工程 |
+| 保存当前实验 | 在工作台菜单选择「导出膜厚工程」或「保存退火工程」。两种工程的计算模型、数据、参数和 Origin 选区各自独立 |
+| 设置启动模块 | 打开「界面设置」的布局页，找到「工作台通用」。总览与复核、停靠与悬浮可分别选择同步，默认各自保留 |
+| 检查更新 | 点击左上角光谱图标，选「检查更新」。有更新时，可保存工程后在新标签页打开新版 |
+
+建议使用桌面版 Edge 或 Chrome。浏览器限制后台服务时，膜厚拟合的暂停功能可能不可用。合并工作台加载受阻时，可从原合集使用上方两个独立入口。
 
 | 工作台 | 用途 | Windows 离线包 |
 | --- | --- | --- |

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="optics-release" content="@@EDITION@@">
+<meta name="workspace-build" content="@@WORKSPACE@@">
+<title>光谱分析工作台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='9' fill='%23185ed7'/%3E%3Cpath d='M4 24H9C13 24 14 8 18 8S23 24 27 24H32' fill='none' stroke='white' stroke-width='2.6'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./workbench.css?v=@@WORKSPACE@@">
+</head>
+<body>
+<main id="workspace" aria-label="光谱分析工作台"></main>
+<section id="loading" aria-labelledby="heading">
+  <div class="load-card">
+    <svg width="44" height="44" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" fill="#175ed5" rx="9"/><path d="M5 24H9C14 24 14 8 18 8S22 24 27 24H31" stroke="white" stroke-width="2.5" fill="none"/></svg>
+    <h1 id="heading">光谱分析工作台</h1>
+    <p role="status" id="status">正在准备工作区…</p>
+    <div class="load-actions"><button id="retry" hidden>重试</button><button id="other" hidden></button></div>
+    <p id="direct">独立入口　<a href="../film/">膜厚分析</a>　<a href="../pl/">退火光谱</a></p>
+    <noscript>请在允许 JavaScript 的桌面浏览器中使用。</noscript>
+  </div>
+</section>
+<section id="recovery" hidden aria-labelledby="failed-title">
+  <div class="load-card">
+    <h2 id="failed-title">工具页未能载入</h2>
+    <p id="failed-detail" role="alert"></p>
+    <div class="load-actions"><button id="resume"></button><button id="alternate"></button></div>
+  </div>
+</section>
+<div id="banner" role="status" hidden>
+  <span></span><button id="action" hidden>重试</button><button id="dismiss" aria-label="关闭提示">×</button>
+</div>
+<dialog id="suite-menu" aria-labelledby="suite-title">
+  <header><h2 id="suite-title">光谱分析工作台</h2><button data-close aria-label="关闭菜单">×</button></header>
+  <section id="sessions" aria-label="本页工作区">
+    <button data-open="film"><strong>膜厚分析</strong><span></span><kbd>Alt 1</kbd></button>
+    <button data-open="pl"><strong>退火光谱</strong><span></span><kbd>Alt 2</kbd></button>
+  </section>
+  <div class="tool-row">
+    <button id="open-file" aria-keyshortcuts="Control+O" title="打开工程（Ctrl + O）">打开工程</button>
+    <button id="save"></button>
+    <button id="settings">界面设置</button>
+    <a href="../" target="_blank" rel="noopener">下载与更新 ↗</a>
+  </div>
+  <footer>
+    <p>支持 .houduqt、.plproj、.json 和 .tar 工程。<br>换电脑或关闭前，请分别导出所需工程。</p>
+    <div id="version"><span></span><button id="check">检查更新</button></div>
+    <span id="version-note" role="status"></span>
+    <a id="new-version" target="_blank" rel="noopener" hidden>在新标签页打开新版 ↗</a>
+  </footer>
+</dialog>
+<input id="project" type="file" accept=".houduqt,.plproj,.json,.tar" hidden>
+<template id="switcher">
+  <div class="suite-switch" role="group" aria-label="分析工作区">
+    <button class="suite-home" type="button" title="工作台菜单 · 工程、设置与更新" aria-label="工作台菜单" aria-haspopup="dialog">
+      <svg class="suite-logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" fill="#185ed7" rx="8"/><path d="M4 21h4c4 0 4-14 8-14s4 14 8 14h4M4 25h5c5 0 6-8 10-8s4 8 9 8" stroke="white" stroke-width="2.1" fill="none" stroke-linecap="round"/></svg>
+      <strong>光谱工作台</strong><svg class="caret" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+    </button>
+    <div class="suite-choice">
+      <button type="button" data-pick="film" aria-keyshortcuts="Alt+1">膜厚分析<i hidden></i></button>
+      <button type="button" data-pick="pl" aria-keyshortcuts="Alt+2">退火光谱<i hidden></i></button>
+    </div>
+  </div>
+</template>
+<template id="common">
+  <fieldset class="suite-shared">
+    <legend>工作台通用</legend>
+    <label class="suite-start">启动时打开
+      <select data-suite="start"><option value="last">上次使用的模块</option><option value="film">膜厚分析</option><option value="pl">退火光谱</option></select>
+    </label>
+    <div class="suite-flags">
+      <label><input type="checkbox" data-suite="view">同步总览与复核</label>
+      <label><input type="checkbox" data-suite="panel">同步停靠与悬浮</label>
+      <label><input type="checkbox" data-suite="progress">显示后台任务进度</label>
+    </div>
+    <small>仅同步界面。Alt + 1 切到膜厚，Alt + 2 切到退火。</small>
+  </fieldset>
+</template>
+<script type="module" src="./app.mjs?v=@@WORKSPACE@@"></script>
+<script>
+  // The fallback is useful even when a browser has retained a stale entry file.
+  setTimeout(()=>{
+    if(document.documentElement.hasAttribute('data-booted'))return;
+    document.getElementById('status').textContent='加载时间较长，可重新获取工作台或使用下方入口。';
+    const retry=document.getElementById('retry');
+    retry.hidden=false;
+    retry.onclick=()=>{const u=new URL(location.href);u.searchParams.set('reload',Date.now());location.replace(u);};
+  },12000);
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+# Keep Pages HTML, scripts and local Python checks byte-identical across checkouts.
+*.html text eol=lf
+*.css text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+*.py text eol=lf
+*.yml text eol=lf

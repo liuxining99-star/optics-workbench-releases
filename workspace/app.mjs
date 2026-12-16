@@ -1,0 +1,340 @@
+import {labels,modules,preferences} from './preferences.mjs?v=@@WORKSPACE@@';
+import {actions,attach,deadline,modal,peaks,renderBar,shortcut} from './panels.mjs?v=@@WORKSPACE@@';
+
+const $=selector=>document.querySelector(selector);
+document.documentElement.dataset.booted='true';
+const base=new URL('./',import.meta.url),site=new URL('../',base);
+const release=$('meta[name=optics-release]').content,rev=$('meta[name=workspace-build]').content;
+const views=new Map(),loading=new Map();
+const prefs=preferences(refresh,notice);
+const menu=$('#suite-menu');
+let active='',sequence=0,wanted='',timer,updated=false,checking=false,lastCheck=0;
+const api={prefs,refresh,choose,notice,menu:showMenu,rebind,pick};
+const sleep=ms=>new Promise(done=>setTimeout(done,ms));
+const row=id=>menu.querySelector('[data-open="'+id+'"]');
+
+function notice(text,callback=null,caption='重试'){
+  clearTimeout(timer);
+  $('#banner').hidden=!text;
+  $('#banner span').textContent=text;
+  $('#action').hidden=!callback;
+  $('#action').textContent=caption;
+  $('#action').onclick=()=>{notice('');callback?.();};
+  if(text&&!callback)timer=setTimeout(()=>notice(''),5500);
+}
+$('#dismiss').onclick=()=>notice('');
+
+function taskFor(id){
+  if(loading.has(id))return {state:'loading',label:'加载中'};
+  return views.get(id)?.task;
+}
+function refresh(){
+  for(const [id,view] of views){
+    for(const nav of view.bars)renderBar(nav,id,taskFor,prefs.progress,updated);
+  }
+  if(!menu.open)return;
+  for(const id of modules){
+    const task=taskFor(id);
+    row(id).setAttribute('aria-current',String(active===id));
+    row(id).querySelector('span').textContent=task?
+      task.label+(task.count?' · '+task.count:''):!views.has(id)?'尚未打开':active===id?'当前工作区':'可切换';
+  }
+  const {save,settings}=actions(views.get(active));
+  $('#settings').hidden=!settings;
+  $('#save').hidden=!save;
+  $('#save').textContent=active==='film'?'导出膜厚工程':'保存退火工程';
+  $('#save').disabled=!save||save.disabled||['busy','paused'].includes(taskFor(active)?.state);
+}
+function pick(){
+  if(menu.open)menu.close();
+  $('#project').click();
+}
+$('#open-file').onclick=pick;
+$('#project').onchange=async event=>{
+  const input=event.target;
+  const file=input.files?.[0];
+  input.value='';
+  if(!file)return;
+  const id=/[.]houduqt$/i.test(file.name)?'film':/[.](plproj|json|tar)$/i.test(file.name)?'pl':null;
+  if(!id){notice('请选择 .houduqt、.plproj、.json 或 .tar 工程。');return;}
+  // Keep the file local and only pass it to the native picker. The owner
+  // validates the format, asks about replacement, and commits the project.
+  if(id!==active){
+    const token=sequence+1;
+    await choose(id,true);
+    if(sequence!==token||active!==id)return;
+  }
+  const view=views.get(id);
+  if(!view||modal(view)||peaks(view)||view.secondary||view.leaving||view.failed){
+    notice('请先返回'+labels[id]+'主界面，再打开工程。');return;
+  }
+  const doc=view.doc;
+  const field=doc.getElementById(id==='film'?'archive-file':'project-file');
+  const open=doc.getElementById(id==='film'?'archive-open':'open-project');
+  if(!field||!open||field.disabled||open.disabled||view.task?.state==='busy'||view.task?.state==='paused'){
+    notice('请等待当前任务结束后再打开工程。');return;
+  }
+  if(id==='pl'&&!doc.getElementById('imports').open)doc.querySelector('header.bar [data-open=imports]').click();
+  try{
+    const first=id==='film'&&!doc.getElementById('projects')?.value;
+    const transfer=new doc.defaultView.DataTransfer();
+    // The importers check instanceof Blob in their own window. Reuse the
+    // immutable backing data but wrap it in a File from that window.
+    transfer.items.add(new doc.defaultView.File([file],file.name,{
+      type:file.type,lastModified:file.lastModified
+    }));
+    field.files=transfer.files;
+    field.dispatchEvent(new doc.defaultView.Event('change',{bubbles:true}));
+    // On first import the film engine creates a new experiment before
+    // validating the archive. Its original notification may belong to the
+    // previous (empty) project. Make a failed first open visible.
+    if(first&&open.disabled){
+      const watcher=new MutationObserver(()=>{
+        if(open.disabled)return;
+        watcher.disconnect();
+        if(!doc.getElementById('notice')?.textContent&&!doc.querySelector('#rows .file-open')){
+          notice('膜厚工程未能读入，请检查文件是否完整。');
+        }
+      });
+      watcher.observe(open,{attributes:true,attributeFilter:['disabled']});
+      view.controller.signal.addEventListener('abort',()=>watcher.disconnect(),{once:true});
+    }
+  }catch{notice('请在'+labels[id]+'的导入或存档面板中选择工程。');}
+};
+function showMenu(){
+  if(!active||menu.open)return;
+  if(updated)$('#new-version').hash=active;
+  menu.showModal();refresh();row(active).focus();
+}
+menu.querySelector('[data-close]').onclick=()=>menu.close();
+menu.addEventListener('click',e=>{
+  if(e.target===menu){
+    const r=menu.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)menu.close();
+  }
+});
+for(const id of modules)row(id).onclick=()=>{menu.close();choose(id);};
+for(const key of ['save','settings'])$('#'+key).onclick=()=>{
+  const el=actions(views.get(active))[key];
+  if(!el||el.disabled){refresh();return;}
+  menu.close();
+  el.click();
+};
+$('#version span').textContent=release+' · '+rev.slice(0,8);
+async function check(manual=false){
+  if(checking||document.hidden||(!manual&&Date.now()-lastCheck<300000))return;
+  lastCheck=Date.now();
+  checking=true;$('#check').disabled=true;
+  const line=$('#version-note');
+  try{
+    const response=await fetch(new URL('version.json?check='+Date.now(),site),{
+      credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)});
+    if(!response.ok)throw Error();
+    const data=await response.json();
+    if(!/^[a-f0-9]{24}$/.test(data.workspace_build)||!data.release)throw Error();
+    updated=data.workspace_build!==rev||data.release!==release;
+    line.textContent=updated?'有新版本。请先分别保存工程，再重新打开工作台。':manual?'当前已是最新版。':'';
+    const link=$('#new-version');
+    link.hidden=!updated;
+    if(updated)link.href=new URL('?v='+data.workspace_build+'#'+active,base).href;
+    refresh();
+  }catch{if(manual)line.textContent='暂时无法检查更新，可继续使用当前页面。';}
+  finally{checking=false;$('#check').disabled=false;}
+}
+$('#check').onclick=()=>check(true);
+
+async function activated(file,scope){
+  const reg=await navigator.serviceWorker.register(file,{scope:scope.href,updateViaCache:'none'});
+  const start=Date.now();
+  while(reg.active?.state!=='activated'){
+    if(Date.now()-start>6500)throw new Error('浏览器隔离未能及时就绪。');
+    await sleep(50);
+  }
+  return reg;
+}
+// Only the empty shell may reload once to establish shared-memory pause.
+// In restricted browsers the normal local fitting engines still work.
+async function setup(){
+  if(!navigator.serviceWorker)return false;
+  const key='optics.workspace.isolation';
+  try{
+    await deadline(activated(new URL('isolation.js',base),base),9000,'隔离环境超时');
+    if(crossOriginIsolated){sessionStorage.removeItem(key);return false;}
+    if(sessionStorage.getItem(key)===rev)return false;
+    if(!navigator.serviceWorker.controller)await deadline(new Promise(resolve=>{
+      navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true});
+    }),2000,'浏览器尚未接管工作台');
+    sessionStorage.setItem(key,rev);
+    location.reload();
+    return true;
+  }catch{return false;}
+}
+async function source(id){
+  if(id==='film'&&crossOriginIsolated){
+    const scope=new URL('film/',site);
+    await deadline(activated(new URL('isolation.js',scope),scope),12000,'膜厚环境启动超时。');
+  }
+  const alias=id==='pl'&&crossOriginIsolated&&navigator.serviceWorker?.controller;
+  const url=new URL(id+'/',alias?base:site);
+  url.searchParams.set('v',release);
+  return url;
+}
+
+// A failed subpage has no toolbar. Offer a route back without replacing
+// this top-level tab, the other document or the user's stored experiment.
+function recovery(view){
+  const panel=$('#recovery');
+  panel.hidden=!view.failed;
+  if(!view.failed)return;
+  const id=view.id,other=id==='film'?'pl':'film';
+  const resume=$('#resume');
+  $('#failed-detail').textContent='请检查网络后重新打开'+labels[id]+'。可随时切换到'+labels[other]+'。';
+  resume.textContent='回到'+labels[id];resume.disabled=false;
+  resume.onclick=async()=>{
+    if(resume.disabled)return;
+    resume.disabled=true;
+    try{
+      const dest=await source(id);
+      if(id==='film'&&view.project)dest.searchParams.set('project',view.project);
+      view.frame.src=dest.href;
+      // Give the user a retry even if a navigation itself never settles.
+      clearTimeout(view.retryTimer);
+      view.retryTimer=setTimeout(()=>{
+        if(view.failed&&active===id)resume.disabled=false;
+      },15000);
+    }catch{resume.disabled=false;notice('暂时无法恢复，请检查网络。');}
+  };
+  $('#alternate').textContent='切到'+labels[other];
+  $('#alternate').onclick=()=>choose(other);
+  resume.focus();
+}
+async function rebind(view){
+  if(views.get(view.id)!==view)return;
+  const ticket=view.attachment=Symbol();
+  clearTimeout(view.retryTimer);
+  try{
+    await attach(view,api);
+    if(view.attachment!==ticket)return;
+    if(view.id===active){
+      view.frame.inert=false;
+      prefs.apply(view);recovery(view);notice('');
+    }
+  }catch{
+    if(view.attachment!==ticket)return;
+    view.controller?.abort();
+    view.bars=[];view.leaving=false;view.failed=true;
+    view.task={state:'failed',label:'加载异常'};
+    view.frame.inert=true;
+    if(view.id===active)recovery(view);
+  }
+  refresh();
+}
+async function open(id){
+  const frame=document.createElement('iframe');
+  frame.id='stage-'+id;
+  frame.inert=true;
+  frame.title=labels[id];
+  const view={id,frame};
+  frame.src=(await source(id)).href;
+  const loaded=new Promise(resolve=>frame.addEventListener('load',resolve,{once:true}));
+  $('#workspace').append(frame);
+  try{
+    await deadline(loaded,45000,labels[id]+'打开超时。');
+    await attach(view,api);
+    frame.addEventListener('load',()=>rebind(view));
+    views.set(id,view);
+    return view;
+  }catch(err){
+    view.controller?.abort();frame.remove();throw err;
+  }
+}
+function getOrOpen(id){
+  if(views.has(id))return Promise.resolve(views.get(id));
+  if(!loading.has(id)){
+    loading.set(id,open(id).finally(()=>{loading.delete(id);refresh();}));
+    refresh();
+  }
+  return loading.get(id);
+}
+function rememberRoute(id){
+  const route=new URL(location.href);
+  route.hash=id;
+  route.searchParams.delete('reload');
+  route.searchParams.delete('v');
+  history.replaceState(null,'',route);
+}
+async function choose(id,openingFile=false){
+  if(!modules.includes(id))return;
+  const previous=views.get(active);
+  if(previous&&!previous.failed&&modal(previous)){rememberRoute(active);return;}
+  if(!openingFile&&wanted===id&&loading.has(id))return;
+  const ticket=++sequence;
+  wanted=id;
+  if(active===id){notice('');rememberRoute(id);return;}
+  if(!previous){
+    $('#status').textContent='正在打开'+labels[id]+'…';
+    $('#retry').hidden=$('#other').hidden=true;
+  }
+  const pending=setTimeout(()=>{
+    if(ticket!==sequence)return;
+    if(previous)notice('正在加载'+labels[id]+'。当前工作可继续。',()=>choose(active),'留在当前页');
+    else{
+      $('#other').textContent='先打开'+labels[id==='film'?'pl':'film'];
+      $('#other').hidden=false;
+    }
+  },1250);
+  try{
+    const current=await getOrOpen(id);
+    if(ticket!==sequence)return;
+    if(previous&&(menu.open||(!previous.failed&&modal(previous)))){
+      rememberRoute(active);notice(labels[id]+'已就绪。关闭当前弹窗后即可切换。');return;
+    }
+    if(previous)prefs.remember(previous);
+    if(!current.leaving&&!current.failed)prefs.apply(current);
+    if(previous)previous.frame.inert=true;
+    current.frame.inert=!!current.failed;
+    active=id;
+    if(current.task?.state==='ended')current.task=null;
+    prefs.activate(id);rememberRoute(id);
+    document.title=labels[id]+' · 光谱分析工作台';
+    $('#loading').hidden=true;
+    notice('');refresh();
+    recovery(current);
+    if(current.failed||current.leaving)return;
+    if(id==='film'&&!current.frame.contentWindow.crossOriginIsolated)
+      notice('当前浏览器不支持暂停，仍可运行和取消拟合。');
+    if(previous){
+      const root=peaks(current)||current.doc;
+      root.querySelector('.suite-switch [data-pick='+id+']')?.focus({preventScroll:true});
+    }
+    // Keep hidden panels laid out at their actual viewport size. Unhiding
+    // requires no synthetic resize and no second render of large charts.
+  }catch(error){
+    if(ticket!==sequence)return;
+    const message=error.message?.startsWith(labels[id])?error.message:labels[id]+'未能打开，请检查网络后重试。';
+    if(previous){
+      rememberRoute(active);notice(message+' 已保留原工作区。',()=>choose(id));
+    }else{
+      $('#status').textContent=message;
+      $('#retry').hidden=$('#other').hidden=false;
+      $('#other').textContent='先打开'+labels[id==='film'?'pl':'film'];
+    }
+  }finally{clearTimeout(pending);}
+}
+$('#retry').onclick=()=>choose(wanted);
+$('#other').onclick=()=>choose(wanted==='film'?'pl':'film');
+// On first entry or after closing a menu the keyboard may still belong to
+// the outer document. Native dialogs retain their ordinary shortcuts.
+addEventListener('keydown',e=>{
+  if(!menu.open)shortcut(views.get(active),api,e);
+});
+function route(){return modules.includes(location.hash.slice(1))?location.hash.slice(1):prefs.start;}
+async function boot(){
+  if(await setup())return;
+  addEventListener('hashchange',()=>{if(menu.open)menu.close();choose(route());});
+  await choose(route());
+  void check();
+  document.addEventListener('visibilitychange',()=>check());
+  setInterval(()=>check(),300000);
+}
+boot();

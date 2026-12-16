@@ -1,0 +1,94 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import {sanitize,preferences} from '../workspace/preferences.mjs';
+
+const worker=readFileSync(new URL('../workspace/isolation.js',import.meta.url),'utf8');
+const scope='https://example.test/optics/workspace/';
+
+function observe(path,options={}){
+  const handlers={},calls=[];
+  const self={registration:{scope},addEventListener:(k,fn)=>{handlers[k]=fn;}};
+  const request=new Request(new URL(path,scope),{method:options.method||'GET'});
+  if(options.navigate)Object.defineProperty(request,'mode',{value:'navigate'});
+  if(options.worker)Object.defineProperty(request,'destination',{value:'worker'});
+  let result;
+  runInNewContext(worker,{self,URL,Headers,Request,Response,fetch:async req=>{
+    calls.push(req);
+    const resp=new Response(req.method==='HEAD'?null:'asset',{
+      status:options.status||200,headers:{'Content-Type':'application/javascript','X-Check':'retained'}
+    });
+    Object.defineProperty(resp,'type',{value:'basic'});
+    return resp;
+  }});
+  handlers.fetch({request,respondWith:promise=>{result=promise;}});
+  return {result,calls};
+}
+
+test('shared preferences cannot transfer scientific settings or project data',()=>{
+  assert.deepEqual(sanitize(null),{last:'film',start:'last',view:false,panel:false,
+    layout:'overview',mode:'docked',progress:true});
+  assert.deepEqual(sanitize({
+    start:'pl',last:'x',view:true,panel:'true',progress:false,layout:'review',mode:'floating',
+    project:'a',n:2,band:[0,1],pairing:'discard',selected:[1]
+  }),{start:'pl',last:'film',view:true,panel:false,progress:false,layout:'review',mode:'floating'});
+  assert.equal(sanitize({start:'https://example.invalid/'}).start,'last');
+  // With no storage available, changes still apply in memory.
+  const warnings=[];
+  const prefs=preferences(()=>{},m=>warnings.push(m));
+  prefs.activate('pl');assert.equal(prefs.start,'pl');
+  prefs.activate('film');assert.equal(prefs.start,'film');
+  assert.equal(warnings.length,1);
+});
+
+test('isolation remains scoped to the shell and the PL frame and workers',async()=>{
+  for(const [key,cfg,where] of [
+    ['?v=abc',{navigate:true},'workspace/?v=abc'],
+    ['index.html',{navigate:true},'workspace/index.html'],
+    ['pl/?v=release',{navigate:true},'pl/?v=release'],
+    ['pl/app/worker.js',{worker:true},'pl/app/worker.js']
+  ]){
+    const {result,calls}=observe(key,cfg);
+    const reply=await result;
+    assert.equal(calls.length,1);
+    assert.equal(calls[0].url,'https://example.test/optics/'+where);
+    assert.equal(reply.headers.get('Cross-Origin-Opener-Policy'),'same-origin');
+    assert.equal(reply.headers.get('Cross-Origin-Embedder-Policy'),'require-corp');
+    assert.equal(reply.headers.get('X-Check'),'retained');
+    assert.equal(await reply.text(),'asset');
+  }
+});
+
+test('only read-only public PL resources and the release check get aliases',async()=>{
+  for(const key of ['pl/workbench.js','pl/engine/module.py','pl/runtime/module.wasm',
+          'pl/shared/common.js','pl/licenses/README.txt','version.json?check=1']){
+    const {result,calls}=observe(key);
+    const reply=await result;
+    assert.equal(calls.length,1);
+    assert.equal(calls[0].url,'https://example.test/optics/'+key);
+    assert.equal(calls[0].credentials,'omit');
+    assert.equal(calls[0].redirect,'error');
+    assert.equal(reply.headers.get('Cross-Origin-Embedder-Policy'),null);
+    assert.equal(await reply.text(),'asset');
+  }
+  const head=observe('pl/',{method:'HEAD'});
+  assert.equal(head.calls[0].method,'HEAD');
+  assert.equal(await (await head.result).text(),'');
+  const missing=observe('pl/',{status:503,navigate:true});
+  assert.equal((await missing.result).status,503);
+  assert.equal(missing.calls.length,1);
+});
+
+test('never rewrite helper, experiment, other site or write requests',()=>{
+  for(const [path,options] of [
+    ['../film/'],['../pl/'],['api/save'],['pl/api/import'],['pl/private/archive'],
+    ['app.mjs'],['https://example.test/elsewhere/'],['https://example.invalid/optics/workspace/pl/'],
+    ['http://127.0.0.1:8765/'],['pl/app/../../private'],['pl/shared/%2e%2e%2fprivate'],
+    ['pl/',{method:'POST'}],['version.json',{method:'DELETE'}],['pl/runtime/helper.js',{method:'PATCH'}]
+  ]){
+    const {result,calls}=observe(path,options);
+    assert.equal(result,undefined);
+    assert.deepEqual(calls,[]);
+  }
+});

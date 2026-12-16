@@ -8,6 +8,7 @@ import shutil
 import stat
 import tempfile
 import zipfile
+from workspace_site import install_workspace
 from film_pages import extract_film, film_compatibility
 from pathlib import Path, PurePosixPath
 
@@ -160,7 +161,7 @@ def build(folder,dest,repo):
         film_links='<a class="open" href="'+url(FILM)+'">下载 Windows 版</a>' if FILM in files else ''
         if unified:
             film_build=extract_film(folder/FILM,tree/'film',repo,meta['tag_name'])
-            film_links=('<a class="open" href="./film/">打开工作台 <span aria-hidden="true">→</span></a>'
+            film_links=('<a class="open" href="./film/">独立入口</a>'
                         '<a href="'+url(FILM)+'">下载 Windows 离线包</a>')
             # The Pages workbench must match the offline manifest byte for byte.
             build_id=extract_site(folder/UNIFIED,pl,unified=True)
@@ -182,7 +183,7 @@ def build(folder,dest,repo):
                         '<meta http-equiv="refresh" content="0;url=../pl/"><title>退火光谱分析</title>'
                         '<p>分峰与残差已并入 <a href="../pl/">退火光谱工作台</a>。</p></html>')
             (advanced/'index.html').write_bytes(redirect.encode())
-            links = '<a class="open" href="./pl/">打开工作台 <span aria-hidden="true">→</span></a><a href="'+url(UNIFIED)+'">下载 Windows 离线包</a>'
+            links = '<a class="open" href="./pl/">独立入口</a><a href="'+url(UNIFIED)+'">下载 Windows 离线包</a>'
         else:
             # Old tags retain their original handoff, dedicated tools and downloads.
             build_id=extract_advanced(folder/ADVANCED,advanced)
@@ -192,6 +193,7 @@ def build(folder,dest,repo):
             (pl/'index.html').write_bytes(workbench.encode())
             links = ('<a class="open" href="./pl/">打开常规工作台</a><a href="./advanced/">打开高级工作台</a>'
                      '<a href="'+url(REGULAR)+'">下载离线 HTML</a><a href="'+url(ADVANCED)+'">下载高级离线包</a>')
+        suite = install_workspace(tree, meta['tag_name'], film_build, build_id) if unified else {}
         landing=Path(__file__).with_name('index.html').read_text(encoding='utf-8')
         if FILM not in files:
             landing=once(landing,'<section id="film">','<section id="film" hidden>')
@@ -199,6 +201,9 @@ def build(folder,dest,repo):
                            '@@FILM_LINKS@@':film_links, '@@FILM_BUILD@@':film_build or '', '@@LINKS@@':links,
                            '@@RELEASE@@':html.escape(meta['html_url'],quote=True),'@@TAG@@':meta['tag_name']}.items():
             landing=once(landing,name,value)
+        if not suite:
+            landing=re.sub(r'<a [^>]*class="suite-link".*?</a>', '', landing)
+        landing=landing.replace('@@WORKSPACE@@',suite.get('workspace_build',''))
         (tree/'index.html').write_bytes(landing.encode())
         (tree/'.nojekyll').touch()
         packages=downloads+([FILM] if FILM in files else [])
@@ -207,6 +212,7 @@ def build(folder,dest,repo):
                  'online_html_sha256':digest((pl/'index.html').read_bytes()),
                  ('workbench_build' if unified else 'advanced_build'):build_id}
         if film_build:
+            receipt.update(suite)
             receipt['film_build']=film_build
             receipt['film_compatibility']=film_compatibility(tree/'film')
             receipt['film_manifest_sha256']=digest((tree/'film/film-manifest.json').read_bytes())

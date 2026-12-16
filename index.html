@@ -34,9 +34,21 @@ footer{display:flex;justify-content:space-between;align-items:flex-start;flex-wr
 footer p{font-size:14px;max-width:740px}
 footer a{line-height:1.8}
 #entry-status{display:block;text-align:right;font-size:13px;color:#365679}
+body[data-workspace=""] .suite-link{display:none}
+body:not([data-workspace=""]) nav a.open{padding:0;min-height:32px;color:#536b8b;background:transparent;font-weight:450;font-size:14px}
+body:not([data-workspace=""]) nav a.open:hover{color:var(--blue);text-decoration:underline}
+body:not([data-workspace=""]) nav a.open span{display:none}
+.suite-link{display:inline-flex;gap:16px;align-items:center;border-radius:8px;background:var(--blue);color:white;padding:0 18px;min-height:43px}
+.suite-link:hover{background:#104bab;text-decoration:none}
+.suite-link span{font-size:19px;font-weight:400}
+header .suite-link{margin-left:auto}
+nav .suite-link{background:#edf4ff;color:#104fbc}
+nav .suite-link:hover{background:#dfeaff}
+nav a:not(.suite-link){font-size:14px}
+header{flex-wrap:wrap}
 </style>
 </head>
-<body>
+<body data-workspace="@@WORKSPACE@@">
 <main>
 <header>
   <svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" aria-hidden="true">
@@ -44,6 +56,7 @@ footer a{line-height:1.8}
     <path opacity=".72" d="M4 36H12Q16 36 19 30L25 17Q29 10 33 20L37 32Q38 36 40 36"/>
   </svg>
   <div><h1>光谱分析工作台</h1><p>OPTICS WORKBENCH</p></div>
+  <a id="launch" class="suite-link" href="./workspace/?v=@@WORKSPACE@@">进入工作台<span aria-hidden="true">→</span></a>
 </header>
 <div class="tools">
 <section id="film">
@@ -61,9 +74,9 @@ footer a{line-height:1.8}
   </svg>
   <div class="body">
     <h2>膜厚分析</h2>
-    <p>用反射光谱拟合膜厚或折射率，检查干涉信号与候选解。在光学模拟中搭建膜系，对照实测光谱。</p>
+    <p>反射光谱拟合、透射吸收、干涉测厚与光学模拟。</p>
     <p id="local-check" role="status" hidden></p>
-    <nav aria-label="膜厚分析">@@FILM_LINKS@@</nav>
+    <nav aria-label="膜厚分析"><a class="suite-link" href="./workspace/?v=@@WORKSPACE@@#film">打开膜厚分析 <span aria-hidden="true">→</span></a>@@FILM_LINKS@@</nav>
   </div>
 </section>
 <section id="pl">
@@ -78,13 +91,13 @@ footer a{line-height:1.8}
   </svg>
   <div class="body">
     <h2>退火光谱分析</h2>
-    <p>导入 PL 光谱，查看峰位、峰高、半高宽和峰面积趋势。结合荧光图与分峰残差复核拟合结果。</p>
-    <nav aria-label="退火光谱分析">@@LINKS@@</nav>
+    <p>PL 光谱拟合、分峰与残差分析、荧光图和峰参数趋势。</p>
+    <nav aria-label="退火光谱分析"><a class="suite-link" href="./workspace/?v=@@WORKSPACE@@#pl">打开退火光谱 <span aria-hidden="true">→</span></a>@@LINKS@@</nav>
   </div>
 </section>
 </div>
 <footer>
-  <p>点「打开工作台」即可在线使用。工程保存在当前浏览器，更换设备或入口前请先导出。<br>离线包请完整解压后运行启动程序。Origin 原生联动需要 Windows 电脑和配套助手。</p>
+  <p>两种分析可在同一窗口切换。关闭页面或换电脑前，请分别导出工程。<br>若工作台无法加载，可用「独立入口」。Origin 原生联动需要 Windows 电脑和配套助手。</p>
   <div><a href="@@RELEASE@@">@@TAG@@ · 更新说明与校验值</a>
     <span id="entry-status" role="status"></span></div>
 </footer>
@@ -99,6 +112,7 @@ if(published&&/^[a-f0-9]{24}$/.test(installed||'')){
 }
 // Keep bookmarks and project storage on this origin. Only the idle chooser
 // revalidates itself. Each application owns its own update / save policy.
+const suite=document.body.dataset.workspace;
 const current=document.querySelector('meta[name="optics-release"]').content;
 const statusLine=document.getElementById('entry-status');
 const url=new URL(location.href);
@@ -107,7 +121,12 @@ if(retried){
   url.searchParams.delete('_entry');
   history.replaceState(history.state,'',url);
 }
-function pin(tag){
+function pin(tag,build){
+  if(suite&&/^[a-f0-9]{24}$/.test(build||'')){
+    for(const link of document.querySelectorAll('.suite-link')){
+      link.href='./workspace/?v='+build+link.hash;
+    }
+  }
   for(const name of ['film','pl']){
     const link=document.querySelector('#'+name+' a.open');
     if(link&&link.origin===location.origin) link.href='./'+name+'/?v='+encodeURIComponent(tag);
@@ -125,11 +144,11 @@ async function checkEntry(){
       cache:'no-store',credentials:'omit',redirect:'error',signal:controller.signal
     });
     if(!res.ok)throw Error();
-    const {release,film_build,workbench_build}=await res.json();
+    const {release,film_build,workbench_build,workspace_build}=await res.json();
     if(typeof release!=='string'||!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,100}$/.test(release)||
        !film_build||!workbench_build)throw Error();
-    pin(release);
-    if(release===current){
+    pin(release,workspace_build);
+    if(release===current&&(!workspace_build||workspace_build===suite)){
       statusLine.textContent='';
     }else if(!refreshed){
       refreshed=true;

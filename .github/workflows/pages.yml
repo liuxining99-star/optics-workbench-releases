@@ -34,7 +34,7 @@ jobs:
       - name: Check packaging rules
         run: python3 -m unittest discover -s tests -p 'test_*.py'
       - name: Verify bounded retries and isolation from experiment and helper traffic
-        run: node --test tests/isolation.test.mjs
+        run: node --test tests/*.test.mjs
       - name: Fetch the published release
         env:
           GH_TOKEN: ${{ github.token }}

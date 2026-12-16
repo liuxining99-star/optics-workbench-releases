@@ -4,6 +4,7 @@ from hashlib import sha256
 from http.client import HTTPException
 from html.parser import HTMLParser
 from pathlib import Path
+from workspace_site import ROUTES, check_workspace
 from time import sleep
 from urllib.request import Request, urlopen
 import argparse
@@ -23,7 +24,7 @@ def paths(film, previous=''):
     if not re.fullmatch('[0-9a-f]{24}', film):
         raise ValueError('Invalid film build')
     root = 'film/releases/' + film + '/'
-    targets = BASE + UNIFIED + (root + 'static/app.js', root + 'science-worker.mjs')
+    targets = BASE + UNIFIED + ROUTES + (root + 'static/app.js', root + 'science-worker.mjs')
     if previous:
         if not re.fullmatch('[0-9a-f]{24}', previous) or previous == film:
             raise ValueError('Invalid previous build')
@@ -64,6 +65,8 @@ def check_bookmarks(directory, repository):
     if repository != PUBLIC_REPOSITORY:
         raise ValueError('Unexpected public workbench host or path')
     identity = json.loads((directory / 'version.json').read_bytes())
+    if identity.get('film_build'):
+        check_workspace(directory, identity)
     portal = EntryCheck()
     portal.feed((directory / 'index.html').read_text(encoding='utf-8'))
     portal.close()
@@ -78,6 +81,8 @@ def local(directory):
     film = manifest.get('film_build', '')
     if ('workbench_build' in manifest) != bool(film):
         raise ValueError('Missing paired build identity')
+    if film:
+        check_workspace(directory, manifest)
     def read(name):
         path = name if name and not name.endswith('/') else name + 'index.html'
         return (directory / path).read_bytes()

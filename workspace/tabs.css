@@ -1,0 +1,55 @@
+/* One navigation template sits in the existing toolbar. Each module owns
+   scrolling, data controls, modals and its floating windows. */
+header.suite-bar:not(:has(#home)) > .brand{display:none!important}
+header.suite-bar:has(#home) > .brand img{display:none}
+header.suite-bar{gap:10px;padding-inline:12px}
+header.suite-bar .suite-switch{display:flex;align-items:center;gap:10px;flex:none;white-space:nowrap;padding-right:12px;border-right:1px solid var(--line,#dae4f2)}
+header .suite-switch button{font-family:inherit;min-height:30px;cursor:pointer;background:none;border:0;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;color:var(--ink,#1a395f)}
+header .suite-switch .suite-home{padding:2px 0;gap:5px}
+header .suite-switch .suite-home:hover{background:var(--tint,#eef5ff)}
+header .suite-switch .suite-logo{width:29px;height:29px;display:block}
+header .suite-switch .caret{display:block;width:14px;height:14px}
+header .suite-switch strong{font-size:16px;letter-spacing:.02em;margin:0 0 0 3px;font-weight:650}
+.suite-choice{display:flex;gap:2px;padding:3px;background:#edf2fa;border-radius:8px}
+header .suite-choice button[data-pick]{font-size:14px;color:#394e6a;line-height:1.5;font-weight:550;gap:5px;padding:4px 12px}
+header .suite-choice button[data-pick]:hover{background:#dfeaff;color:#154a9e}
+header .suite-choice button[data-pick][aria-pressed=true]{color:#1156c9;background:white;box-shadow:0 1px 4px #28487827;font-weight:650}
+header .suite-choice i[hidden]{display:none!important}
+header .suite-choice i:not([hidden]){font:550 12px/1.45 system-ui,sans-serif;padding:1px 5px;border-radius:4px;background:#d9e9ff;color:#144ca5;font-variant-numeric:tabular-nums}
+header .suite-choice i[data-state=paused]{color:#874d08;background:#fff0cf}
+header .suite-choice i[data-state=ended]{color:#36516f;background:#e1eaf4}
+header .suite-choice i[data-state=failed]{background:#ffdedb;color:#9d2421}
+header .suite-home[data-update]{position:relative}
+header .suite-home[data-update]:after{content:"";width:7px;height:7px;position:absolute;top:0;left:22px;border:2px solid var(--paper,white);border-radius:50%;background:#ec8b1d}
+header .suite-switch button:focus-visible{outline:2px solid #4686fb;outline-offset:2px}
+html[data-pl05-dark] .suite-choice{background:#1e3351}
+html[data-pl05-dark] header .suite-choice button[data-pick]{color:#dae9ff}
+html[data-pl05-dark] header .suite-choice button[data-pick]:is(:hover,[aria-pressed=true]){color:white;background:#28579b}
+html[data-pl05-dark] header .suite-home,html[data-pl05-dark] header .suite-home strong{color:inherit}
+#workspace-options .suite-shared,#interface-appearance .suite-shared{
+  display:grid;grid-template-columns:1fr;gap:12px;margin:0;
+  min-inline-size:0;border:1px solid var(--line,#d8e4f6);border-radius:9px;
+  background:var(--rail,#f6f9ff);padding:13px 16px;color:inherit;
+}
+#workspace-options .suite-shared[hidden],#interface-appearance .suite-shared[hidden]{display:none}
+#interface-appearance .suite-shared{margin-top:18px}
+#workspace-options .suite-shared legend,#interface-appearance .suite-shared legend{font:600 14px/1.45 system-ui,sans-serif;color:var(--ink,#153967);padding:0 5px}
+:is(#workspace-options,#interface-appearance) .suite-shared label{display:flex;align-items:center;gap:8px;padding:0;min-height:24px;font-size:13px;cursor:pointer;white-space:nowrap}
+:is(#workspace-options,#interface-appearance) .suite-shared .suite-start{display:grid;grid-template-columns:auto minmax(130px,241px);justify-content:start;gap:19px}
+:is(#workspace-options,#interface-appearance) .suite-shared select{font-size:13px;height:32px;padding:3px 10px;border:1px solid var(--line,#d3dff2);border-radius:6px;width:100%}
+.suite-shared .suite-flags{display:flex;gap:8px 18px;flex-wrap:wrap}
+:is(#workspace-options,#interface-appearance) .suite-shared input[type=checkbox]{height:15px;width:15px;flex:none;margin:0;accent-color:var(--solid,#175ad6)}
+.suite-shared small{font-size:12px;line-height:1.6;color:var(--muted,#526b8d)}
+@media(max-width:1540px){header .suite-switch strong{display:none}}
+@media(max-width:1360px){
+  header.suite-bar{gap:6px;padding-inline:8px}
+  header.suite-bar .suite-switch{padding-right:6px;gap:5px}
+  header .suite-choice button[data-pick]{font-size:13px;padding-inline:8px}
+  .workbench-home header.suite-bar .title-actions .btn{padding-inline:6px}
+}
+@media(max-width:1170px){
+  header .suite-switch .caret{display:none}
+  header.suite-bar .suite-switch{padding-right:3px}
+  header .suite-choice button[data-pick]{padding-inline:6px}
+  header .suite-choice i:not([hidden]){max-width:50px;text-overflow:ellipsis;overflow:hidden}
+}

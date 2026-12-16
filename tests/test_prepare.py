@@ -8,6 +8,7 @@ from pathlib import Path
 from film_pages import film_compatibility
 import verify_pages
 from previous import prior_identity, retain
+from workspace_site import FILES, ROUTES, check_workspace, install_workspace
 
 from prepare import (ADVANCED, FILM, REGULAR, SUMS, UNIFIED, WRAPPERS, UNIFIED_WRAPPERS,
                      asset_table, build, checksums, extract_advanced, extract_site)
@@ -179,6 +180,42 @@ class Packages(unittest.TestCase):
                 index.write_text(page.replace(token,'other'),encoding='utf-8')
                 with self.assertRaises(ValueError):
                     verify_pages.check_bookmarks(dst, repo)
+
+    def test_workspace_uses_only_reviewed_assets_and_checks_every_response(self):
+        with tempfile.TemporaryDirectory() as d:
+            src, dst = Path(d), Path(d)/'pages'
+            fixture_release(src)
+            manifest = build(src,dst,REPO)
+            check_workspace(dst,manifest)
+            self.assertEqual({f.name for f in (dst/'workspace').iterdir()},set(FILES))
+            self.assertTrue(set(ROUTES).issubset(verify_pages.paths(manifest['film_build'])))
+            for key in FILES:
+                path = dst/'workspace'/key
+                original = path.read_bytes()
+                self.assertNotIn(b'@@',original)
+                self.assertNotIn(b'\r',original)
+                path.write_bytes(original+b' ')
+                with self.assertRaises(ValueError):
+                    verify_pages.local(dst)
+                path.write_bytes(original)
+            page = dst/'index.html'
+            template = page.read_text(encoding='utf-8')
+            for suffix in ('','#film','#pl'):
+                token = './workspace/?v='+manifest['workspace_build']+suffix+'"'
+                page.write_text(template.replace(token,'bad"'),encoding='utf-8')
+                with self.assertRaises(ValueError):
+                    check_workspace(dst,manifest)
+
+    def test_workspace_version_is_deterministic_and_tracks_both_applications(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            def version(i, film='a'*24, pl='b'*64, tag='v1'):
+                path = root/str(i)
+                path.mkdir()
+                return install_workspace(path,tag,film,pl)['workspace_build']
+            self.assertEqual(version(1),version(2))
+            self.assertEqual(len({version(3),version(4,film='c'*24),version(5,pl='d'*64),
+                                  version(6,tag='v2')}),4)
 
     def test_helper_must_be_complete_and_compatible(self):
         with tempfile.TemporaryDirectory() as d:
