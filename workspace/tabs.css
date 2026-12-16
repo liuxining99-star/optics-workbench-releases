@@ -7,7 +7,7 @@ header.suite-bar .suite-switch{display:flex;align-items:center;gap:10px;flex:non
 header .suite-switch button{font-family:inherit;min-height:30px;cursor:pointer;background:none;border:0;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;color:var(--ink,#1a395f)}
 header .suite-switch .suite-home{padding:2px 0;gap:5px}
 header .suite-switch .suite-home:hover{background:var(--tint,#eef5ff)}
-header .suite-switch .suite-logo{width:29px;height:29px;display:block}
+header.suite-bar .suite-switch .suite-home .suite-logo{width:29px;height:29px;display:block}
 header .suite-switch .caret{display:block;width:14px;height:14px}
 header .suite-switch strong{font-size:16px;letter-spacing:.02em;margin:0 0 0 3px;font-weight:650}
 .suite-choice{display:flex;gap:2px;padding:3px;background:#edf2fa;border-radius:8px}
@@ -52,4 +52,30 @@ html[data-pl05-dark] header .suite-home,html[data-pl05-dark] header .suite-home 
   header.suite-bar .suite-switch{padding-right:3px}
   header .suite-choice button[data-pick]{padding-inline:6px}
   header .suite-choice i:not([hidden]){max-width:50px;text-overflow:ellipsis;overflow:hidden}
+}
+/* The peak editor is a shadow grid. Give wrapped controls their full height
+   and keep the right-aligned export menu anchored inside the viewport. */
+:host{height:auto!important;grid-template-rows:max-content 1fr auto}
+header.suite-bar #export{margin-left:auto}
+header.suite-bar #export .export-list{max-height:calc(100dvh - 108px)}
+header.suite-bar:has(#open[data-file-import]:not([hidden])){
+  gap:6px;
+  & .space{display:none}
+  & .batch-picker{flex:1 1 0;min-width:135px}
+  & .batch-picker select{flex:1;max-width:260px}
+  & .view-name{white-space:nowrap}
+  @media(max-width:1550px){
+    & .view-name{display:none}
+    & .suite-switch strong{display:none}
+    & > button,& summary,& .layout-switch button{padding-inline:6px}
+  }
+  @media(max-width:1239px){
+    /* Keep the menu below the last row so opening it cannot hide inputs. */
+    & .layout-switch{margin-left:auto}
+    & [data-file-import],& .batch-picker,& #export{order:2}
+    &::after{content:"";order:1;flex-basis:100%;height:0;margin-block:-3px}
+  }
+  @media(min-width:820px) and (max-width:1239px){
+    & .suite-choice i:not([hidden]){max-width:none}
+  }
 }
