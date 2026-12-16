@@ -52,10 +52,13 @@ def mount_text(text, prefix, build):
         entry = prefix+'/releases/'+build+'/static/app.js'
         old = '<script type="module" src="'+entry+'"></script>'
         require(text.count(old)==1, 'Unexpected film entry point')
-        # Fetch the entry and its imports alongside boot.js. Only boot.js
-        # can run it after the shared-memory isolation check has completed.
+        # Ship our small bootstrap with the page. A failed extra script request
+        # must not strand the inert controls before error handling even starts.
+        # Keep serving boot.js separately for browsers with an older HTML shell.
+        loader=Path(__file__).with_name('boot.js').read_text(encoding='utf-8')
+        require('</script' not in loader.lower(), 'Unsafe bootstrap terminator')
         text=text.replace(old, '<link rel="modulepreload" href="'+entry+'">'
-                          '<script type="module" id="film-entry" src="'+prefix+'/boot.js" data-main="'+entry+'"></script>')
+                          '<script type="module" id="film-entry" data-main="'+entry+'">'+loader+'</script>')
     return text
 
 def extract_film(archive, target, repo, tag):

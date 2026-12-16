@@ -3,10 +3,20 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {sanitize,preferences} from '../workspace/preferences.mjs';
-import {actions} from '../workspace/panels.mjs';
+import {actions,entryFailed} from '../workspace/panels.mjs';
 
 const worker=readFileSync(new URL('../workspace/isolation.js',import.meta.url),'utf8');
 const scope='https://example.test/optics/workspace/';
+
+test('startup failure is distinct from restoring a large experiment after iframe load',()=>{
+  const doc=(...selectors)=>({querySelector:s=>selectors.includes(s)?{}:null});
+  const bundle='script[defer][src*="workbench.js"]',hidden='#peaks-tab[hidden]';
+  assert.equal(entryFailed(doc('#startup-status','header.topbar[inert]'),'film'),false);
+  assert.equal(entryFailed(doc('#startup-status[data-load-error]:not([hidden])'),'film'),true);
+  assert.equal(entryFailed(doc(hidden),'pl'),false);
+  assert.equal(entryFailed(doc(bundle),'pl'),false);
+  assert.equal(entryFailed(doc(bundle,hidden),'pl'),true);
+});
 
 test('the menu saves the active project without leaving raw-coordinate analysis',()=>{
   const merge={hidden:false}, raw={disabled:false}, project={}, archive={};

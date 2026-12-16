@@ -52,7 +52,9 @@ if (await enablePause()) {
   try { await import(entry.dataset.main); }
   catch (error) {
     const status = document.getElementById('startup-status');
-    if (!await recoverEntry(status,error).catch(()=>false) && status)
+    if (!await recoverEntry(status,error).catch(()=>false) && status && !status.hidden) {
       status.firstChild.textContent = '工作台资源未能完整加载，请刷新重试或下载 Windows 离线包。';
+      status.dataset.loadError = 'entry';
+    }
   }
 }

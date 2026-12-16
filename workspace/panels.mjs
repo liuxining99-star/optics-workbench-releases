@@ -160,6 +160,12 @@ function bind(view,api){
   api.prefs.install(view,signal);
   changed();
 }
+// Called after the iframe load event. The PL bundle is a synchronous deferred
+// script. Film can still be restoring a project unless its loader reports failure.
+export function entryFailed(doc,id){
+  if(id==='film')return !!doc.querySelector('#startup-status[data-load-error]:not([hidden])');
+  return !!(doc.querySelector('script[defer][src*="workbench.js"]')&&doc.querySelector('#peaks-tab[hidden]'));
+}
 export async function attach(view,api){
   const {id,frame}=view;
   const doc=frame.contentDocument;
@@ -186,6 +192,8 @@ export async function attach(view,api){
   const secondary=film&&!!bar.querySelector('#home');
   const ready=()=>film?secondary||(!bar.inert&&doc.querySelector('#operations[data-mode]')):
     doc.querySelector('#peaks-tab:not([hidden])')&&doc.querySelector('#graphs .plot');
+  const loadError=()=>new Error(labels[id]+'资源未能加载，请检查网络后重试。');
+  if(entryFailed(doc,id))throw loadError();
   // The film toolbar stays inert while the local runtime and experiment
   // are restored. This can outlast the HTML load on a slow connection.
   // Load the navigation stylesheet while the experiment opens. Watch only
@@ -196,10 +204,11 @@ export async function attach(view,api){
     const changed=()=>reject(new Error('工作区已经切换。'));
     observer=new MutationObserver(()=>{
       if(frame.contentDocument!==doc)changed();
+      else if(entryFailed(doc,id))reject(loadError());
       else if(ready())resolve();
     });
     observer.observe(doc.body,{subtree:true,childList:true,attributes:true,
-      attributeFilter:film?['inert','data-mode']:['hidden','class']});
+      attributeFilter:film?['inert','data-mode','data-load-error']:['hidden','class']});
     frame.addEventListener('load',changed,{signal:cleanup.signal,once:true});
   });
   try{
