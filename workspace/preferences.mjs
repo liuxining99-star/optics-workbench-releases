@@ -81,7 +81,7 @@ export function preferences(onChange,onWarning){
       const section=dialog.querySelector(film?'.pref-content section':'#prefs-layout');
       if(!section)return;
       bound.add(dialog);
-      if(!film)dialog.addEventListener('close',()=>fill(value),{signal});
+      if(!film)dialog.addEventListener('close',()=>{if(!dialog.open)fill(value);},{signal});
       fill(value);
       if(film)section.querySelector('.pref-block')?.after(field);
       else section.querySelector('fieldset')?.after(field);
@@ -113,7 +113,22 @@ export function preferences(onChange,onWarning){
           if((b.matches('.pref-foot .pref-link')&&!section.hidden)||b.textContent==='恢复全部默认')fill(sanitize());
         });
       }else{
-        dialog.querySelector('#pref-save').addEventListener('click',save,{signal});
+        // The chart shortcuts also commit changes before leaving preferences.
+        // The native dialog validates its own fields and stays open on failure.
+        const figures=dialog.querySelectorAll('#workspace-options [data-figure]');
+        for(const b of [dialog.querySelector('#pref-save'),...figures]){
+          b.addEventListener('click',save,{signal});
+        }
+        // The original dialog only knows about its own fields. Preserve its
+        // pending state and also show it for a change to shared controls alone.
+        dialog.addEventListener('input',()=>{
+          if(!Object.entries(draft()).some(([key,v])=>v!==value[key]))return;
+          for(const b of figures){
+            if(!b.textContent.startsWith('保存并打开'))b.prepend('保存并打开');
+          }
+          const status=dialog.querySelector('#pref-status');
+          if(status?.textContent==='仅此浏览器')status.textContent='有未保存的调整';
+        },{signal});
         for(const b of dialog.querySelectorAll('#pref-default,#prefs-layout [data-reset-page]')){
           b.addEventListener('click',()=>fill(sanitize()),{signal});
         }

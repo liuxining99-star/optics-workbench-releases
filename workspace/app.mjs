@@ -39,10 +39,10 @@ function refresh(){
     row(id).querySelector('span').textContent=task?
       task.label+(task.count?' · '+task.count:''):!views.has(id)?'尚未打开':active===id?'当前工作区':'可切换';
   }
-  const {save,settings}=actions(views.get(active));
+  const {save,settings,saveLabel}=actions(views.get(active));
   $('#settings').hidden=!settings;
   $('#save').hidden=!save;
-  $('#save').textContent=active==='film'?'导出膜厚工程':'保存退火工程';
+  $('#save').textContent=saveLabel||'';
   $('#save').disabled=!save||save.disabled||['busy','paused'].includes(taskFor(active)?.state);
 }
 function pick(){

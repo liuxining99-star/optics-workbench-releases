@@ -26,9 +26,13 @@ export function actions(view){
   if(!view||view.leaving||view.failed)return {};
   const root=peaks(view)||view.doc, film=view.id==='film';
   if(!root)return {};
-  const save=root.getElementById(film?'archive-save':root===view.doc?'save-project':'save-unified');
+  // Raw-coordinate analysis has no parent project to merge into. In that
+  // mode the hidden "save-unified" button actually leaves the analysis.
+  const rawPeaks=root!==view.doc&&root.getElementById('save-unified')?.hidden;
+  const save=root.getElementById(film?'archive-save':root===view.doc?'save-project':rawPeaks?'save':'save-unified');
   const settings=root.getElementById(film?'appearance-open':'interface-button');
-  return {save,settings};
+  const saveLabel=film?'导出膜厚工程':rawPeaks?'另存分峰工程':'保存退火工程';
+  return {save,settings,saveLabel};
 }
 export function modal(view){
   return !!(view?.doc?.querySelector('dialog:modal:not(#analysis-stage)')||

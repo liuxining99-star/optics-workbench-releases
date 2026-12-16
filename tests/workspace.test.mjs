@@ -3,9 +3,30 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {sanitize,preferences} from '../workspace/preferences.mjs';
+import {actions} from '../workspace/panels.mjs';
 
 const worker=readFileSync(new URL('../workspace/isolation.js',import.meta.url),'utf8');
 const scope='https://example.test/optics/workspace/';
+
+test('the menu saves the active project without leaving raw-coordinate analysis',()=>{
+  const merge={hidden:false}, raw={disabled:false}, project={}, archive={};
+  const shadowRoot={getElementById:id=>({'save-unified':merge,save:raw})[id]};
+  const stage={open:false,firstElementChild:{shadowRoot}};
+  const doc={getElementById:id=>({'analysis-stage':stage,'save-project':project,'archive-save':archive})[id]};
+  const view={id:'pl',doc};
+  assert.equal(actions(view).save,project);
+  stage.open=true;
+  assert.equal(actions(view).save,merge);
+  merge.hidden=true;
+  assert.equal(actions(view).save,raw);
+  assert.equal(actions(view).saveLabel,'另存分峰工程');
+  raw.disabled=true;
+  assert.equal(actions(view).save.disabled,true);
+  stage.open=false;
+  assert.equal(actions(view).save,project);
+  assert.equal(actions({id:'film',doc}).save,archive);
+  assert.equal(actions({...view,leaving:true}).save,undefined);
+});
 
 function observe(path,options={}){
   const handlers={},calls=[];
