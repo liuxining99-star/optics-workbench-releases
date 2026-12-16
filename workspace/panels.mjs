@@ -1,7 +1,6 @@
 import {labels,modules} from './preferences.mjs?v=@@WORKSPACE@@';
 
 const tabsStyle=new URL('./tabs.css?v=@@WORKSPACE@@',import.meta.url);
-const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 export function deadline(promise,ms,message){
   return new Promise((resolve,reject)=>{
     const timer=setTimeout(()=>reject(new Error(message)),ms);
@@ -189,13 +188,23 @@ export async function attach(view,api){
     doc.querySelector('#peaks-tab:not([hidden])')&&doc.querySelector('#graphs .plot');
   // The film toolbar stays inert while the local runtime and experiment
   // are restored. This can outlast the HTML load on a slow connection.
-  const start=Date.now(),timeout=film?120000:30000;
-  while(!ready()){
-    if(frame.contentDocument!==doc)throw new Error('工作区已经切换。');
-    if(Date.now()-start>timeout)throw new Error(labels[id]+'尚未就绪，请稍后重试。');
-    await sleep(70);
-  }
-  await isolatedStyle(doc);
+  // Load the navigation stylesheet while the experiment opens. Watch only
+  // startup changes and disconnect on success, failure or a new navigation.
+  let observer;
+  const cleanup=new AbortController();
+  const available=ready()||new Promise((resolve,reject)=>{
+    const changed=()=>reject(new Error('工作区已经切换。'));
+    observer=new MutationObserver(()=>{
+      if(frame.contentDocument!==doc)changed();
+      else if(ready())resolve();
+    });
+    observer.observe(doc.body,{subtree:true,childList:true,attributes:true,
+      attributeFilter:film?['inert','data-mode']:['hidden','class']});
+    frame.addEventListener('load',changed,{signal:cleanup.signal,once:true});
+  });
+  try{
+    await deadline(Promise.all([available,isolatedStyle(doc)]),film?120000:30000,labels[id]+'尚未就绪，请稍后重试。');
+  }finally{observer?.disconnect();cleanup.abort();}
   if(frame.contentDocument!==doc||!frame.isConnected)throw new Error('工作区已经切换。');
   view.controller?.abort();
   view.doc=doc;view.bars=[];view.task=null;view.leaving=false;view.failed=false;view.secondary=secondary;view.diagnostic=diagnostic;

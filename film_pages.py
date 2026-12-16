@@ -5,6 +5,7 @@ import json
 import re
 import stat
 from zipfile import ZipFile
+from runtime_assets import instrument_worker
 
 def require(ok, why):
     if not ok:
@@ -51,7 +52,10 @@ def mount_text(text, prefix, build):
         entry = prefix+'/releases/'+build+'/static/app.js'
         old = '<script type="module" src="'+entry+'"></script>'
         require(text.count(old)==1, 'Unexpected film entry point')
-        text=text.replace(old, '<script type="module" id="film-entry" src="'+prefix+'/boot.js" data-main="'+entry+'"></script>')
+        # Fetch the entry and its imports alongside boot.js. Only boot.js
+        # can run it after the shared-memory isolation check has completed.
+        text=text.replace(old, '<link rel="modulepreload" href="'+entry+'">'
+                          '<script type="module" id="film-entry" src="'+prefix+'/boot.js" data-main="'+entry+'"></script>')
     return text
 
 def extract_film(archive, target, repo, tag):
@@ -104,7 +108,10 @@ def extract_film(archive, target, repo, tag):
                 data=mount_text(data.decode('utf8'),prefix,build).encode('utf8')
             emit(name,data)
         for name in ['boot.js','isolation.js']:
-            emit(name,Path(__file__).with_name(name).read_bytes().replace(b'\r\n',b'\n'))
+            source=Path(__file__).with_name(name).read_text(encoding='utf-8')
+            if name=='isolation.js':
+                source=instrument_worker(source, dest/runtime, runtime)
+            emit(name,source.encode('utf-8'))
         required={'index.html','validation.html','release.json',runtime+'pyodide.mjs',runtime+'pyodide.asm.wasm',
                   'downloads/origin-helper.json',version+'engine/houdu-simd.wasm',version+'science.zip',
                   version+'science-worker.mjs',version+'release-config.mjs',version+'static/app.js'}

@@ -13,6 +13,39 @@ const api={prefs,refresh,choose,notice,menu:showMenu,rebind,pick};
 const sleep=ms=>new Promise(done=>setTimeout(done,ms));
 const row=id=>menu.querySelector('[data-open="'+id+'"]');
 
+// A film navigation replaces the iframe document. Let its next page reuse
+// one initialized, idle reader in this tab. Fit workers are always separate.
+function filmHost(){
+  const entry=new URL('film/releases/@@FILM@@/science-worker.mjs',site).href;
+  let reader,owner,timeout;
+  function forget(){
+    clearTimeout(timeout);
+    reader?.terminate();
+    reader=owner=undefined;
+  }
+  addEventListener('pagehide',event=>{if(!event.persisted||!owner)forget();});
+  function take(doc,path){
+    const frame=$('#stage-film');
+    if(!frame||!doc||frame.contentDocument!==doc||path!==entry||
+       !doc.URL.startsWith(new URL('film/',site).href))return;
+    clearTimeout(timeout);
+    if(owner)forget();
+    const warm=!!reader;
+    if(!reader)reader=new Worker(entry,{type:'module'});
+    const key=owner=Symbol();
+    return {worker:reader,warm,release(ready){
+      if(owner!==key)return;
+      if(!ready){forget();return;}
+      owner=undefined;
+      reader.onerror=reader.onmessageerror=forget;
+      timeout=setTimeout(forget,90000);
+    }};
+  }
+  Object.defineProperty(window,'opticsFilmReader',{value:take});
+  return forget;
+}
+const discardReader=filmHost();
+
 function notice(text,callback=null,caption='重试'){
   clearTimeout(timer);
   $('#banner').hidden=!text;
@@ -61,7 +94,9 @@ $('#project').onchange=async event=>{
   if(!id){notice('请选择 .houduqt、.plproj、.json 或 .tar 工程。');return;}
   // Keep the file local and only pass it to the native picker. The owner
   // validates the format, asks about replacement, and commits the project.
-  if(id!==active){
+  // A file chosen in the current panel supersedes a slower panel switch.
+  // Leave the other document warm without letting it steal focus later.
+  if(id!==active||wanted!==active){
     const token=sequence+1;
     await choose(id,true);
     if(sequence!==token||active!==id)return;
@@ -87,9 +122,8 @@ $('#project').onchange=async event=>{
     }));
     field.files=transfer.files;
     field.dispatchEvent(new doc.defaultView.Event('change',{bubbles:true}));
-    // On first import the film engine creates a new experiment before
-    // validating the archive. Its original notification may belong to the
-    // previous (empty) project. Make a failed first open visible.
+    // Earlier releases can lose the import notice on a project change.
+    // Only provide a fallback if the engine didn't display its own error.
     if(first&&open.disabled){
       const watcher=new MutationObserver(()=>{
         if(open.disabled)return;
@@ -171,11 +205,16 @@ async function setup(){
     return true;
   }catch{return false;}
 }
+let filmActivation;
+function filmReady(){
+  const scope=new URL('film/',site);
+  if(!filmActivation)
+    filmActivation=deadline(activated(new URL('isolation.js',scope),scope),12000,'膜厚环境启动超时。')
+      .catch(error=>{filmActivation=null;throw error;});
+  return filmActivation;
+}
 async function source(id){
-  if(id==='film'&&crossOriginIsolated){
-    const scope=new URL('film/',site);
-    await deadline(activated(new URL('isolation.js',scope),scope),12000,'膜厚环境启动超时。');
-  }
+  if(id==='film'&&crossOriginIsolated)await filmReady();
   const alias=id==='pl'&&crossOriginIsolated&&navigator.serviceWorker?.controller;
   const url=new URL(id+'/',alias?base:site);
   url.searchParams.set('v',release);
@@ -255,6 +294,7 @@ async function open(id){
     views.set(id,view);
     return view;
   }catch(err){
+    if(id==='film')discardReader();
     view.controller?.abort();frame.remove();throw err;
   }
 }
@@ -340,6 +380,9 @@ addEventListener('keydown',e=>{
 });
 function route(){return modules.includes(location.hash.slice(1))?location.hash.slice(1):prefs.start;}
 async function boot(){
+  // Register the two scopes in parallel only on a film launch. Starting
+  // with PL still doesn't touch the film program or either solver.
+  if(route()==='film'&&navigator.serviceWorker)filmReady().catch(()=>{});
   if(await setup())return;
   addEventListener('hashchange',()=>{if(menu.open)menu.close();choose(route());});
   await choose(route());

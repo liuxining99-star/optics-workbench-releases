@@ -1,5 +1,6 @@
-// Scope is /workspace/ only. No experiment caching, uploads, helper requests
-// or replay of writes. The film engine keeps its own worker and asset policy.
+// Scope is /workspace/ only. The two workers can reuse identical runtime
+// files. No experiment caching, uploads, helper requests or replay of writes.
+const runtimeFiles=null;
 const base=new URL(self.registration.scope);
 const site=new URL('../',base);
 self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));
@@ -10,6 +11,8 @@ self.addEventListener('fetch',event=>{
   const url=new URL(req.url);
   if(url.origin!==base.origin||!url.pathname.startsWith(base.pathname))return;
   const key=url.pathname.slice(base.pathname.length);
+  const program=!url.search&&runtimeFiles?.(event,key);
+  if(program){event.respondWith(program);return;}
   // The PL release checks ../version.json relative to its entry. Route only
   // the known static directories, never arbitrary paths supplied by a visitor.
   const pl=/^pl\/(?:index\.html|workbench(?:\.js|-manifest\.json)|(?:app|shared|runtime|engine|licenses)\/[A-Za-z0-9._/-]+)?$/.test(key);

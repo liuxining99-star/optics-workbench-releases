@@ -1,4 +1,5 @@
 // Retry only immutable program files. Never replay imports, fits or helper traffic.
+const runtimeFiles=null;
 const transient = new Set([408, 502, 503, 504]);
 async function readAsset(request) {
   for (let attempt = 0; ; attempt++) {
@@ -20,6 +21,8 @@ self.addEventListener('fetch', event => {
   const request=event.request;
   const scope=self.registration.scope;
   if (request.method!=='GET' || !request.url.startsWith(scope)) return;
+  const program=runtimeFiles?.(event,request.url.slice(scope.length));
+  if(program){event.respondWith(program);return;}
   const asset = /^(releases|runtimes)\/[a-f0-9]{24}\//.test(request.url.slice(scope.length))
       && !request.headers.has('Range') && request.cache !== 'only-if-cached';
   const isolate = request.mode==='navigate' || request.destination==='worker';

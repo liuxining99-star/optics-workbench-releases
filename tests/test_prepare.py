@@ -6,6 +6,7 @@ import unittest
 import zipfile
 from pathlib import Path
 from film_pages import film_compatibility
+from runtime_assets import instrument_worker, SLOT
 import verify_pages
 from previous import prior_identity, retain
 from workspace_site import FILES, ROUTES, check_workspace, install_workspace
@@ -88,6 +89,41 @@ def fixture_release(folder, unified=True, marker=True):
 
 
 class Packages(unittest.TestCase):
+    def test_runtime_catalog_uses_only_known_public_program_files(self):
+        with tempfile.TemporaryDirectory() as d:
+            directory = Path(d)
+            allowed = ('pyodide.mjs', 'pyodide.asm.mjs', 'pyodide.asm.wasm', 'pyodide-lock.json',
+                       'python_stdlib.zip', 'numpy-2-cp314-any.whl', 'scipy-1-cp314-any.whl')
+            for name in allowed + ('project.houduqt', 'other.whl', 'experiment.json', 'foo.mjs', 'lib.zip'):
+                (directory / name).write_bytes(name.encode())
+            source = instrument_worker(SLOT, directory, 'pl/runtime/')
+            self.assertNotIn(SLOT, source)
+            table = json.loads(source.split('const runtimeFiles=createRuntimeCache(')[-1].split(');')[0])
+            self.assertEqual(table, {'pl/runtime/'+n: [len(n), h(n.encode())] for n in allowed})
+            for bad in ('../', 'pl/', 'runtimes/xxx/', '/api/'):
+                with self.assertRaises(ValueError):
+                    instrument_worker(SLOT, directory, bad)
+            with self.assertRaises(ValueError):
+                instrument_worker(SLOT*2, directory, 'pl/runtime/')
+            (directory/'pyodide.asm.wasm').write_bytes(b'')
+            with self.assertRaises(ValueError):
+                instrument_worker(SLOT, directory, 'pl/runtime/')
+
+    def test_published_worker_and_reader_are_bound_to_the_release(self):
+        with tempfile.TemporaryDirectory() as d:
+            src, dst = Path(d), Path(d)/'pages'
+            fixture_release(src)
+            manifest = build(src,dst,REPO)
+            paths = [('workspace','pl/runtime/',b'unit-test'),('film','runtimes/'+'b'*24+'/',b'lib')]
+            for directory, prefix, content in paths:
+                sw = (dst/directory/'isolation.js').read_text(encoding='utf-8')
+                self.assertNotIn(SLOT, sw)
+                self.assertIn('"'+prefix+'pyodide.asm.wasm":['+str(len(content))+',"'+h(content)+'"]', sw)
+                self.assertNotIn('science.zip', sw)
+            reader = (dst/'workspace/app.mjs').read_text(encoding='utf-8')
+            self.assertIn('film/releases/'+manifest['film_build']+'/science-worker.mjs', reader)
+            self.assertEqual((dst/'film/index.html').read_text(encoding='utf-8').count('rel="modulepreload"'),1)
+
     def test_previous_build_survives_refresh_and_rollback_without_replacing_the_entry(self):
         with tempfile.TemporaryDirectory() as d:
             src, dst = Path(d), Path(d)/'pages'

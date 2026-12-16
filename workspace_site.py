@@ -2,6 +2,7 @@
 from hashlib import sha256
 from pathlib import Path
 import json
+from runtime_assets import instrument_worker
 
 
 FILES = ('index.html', 'workbench.css', 'app.mjs', 'panels.mjs', 'preferences.mjs',
@@ -13,6 +14,7 @@ def install_workspace(site, release, film, pl):
     """Normalize only our UI sources. Never rewrite the engines or packaged projects."""
     src = Path(__file__).with_name('workspace')
     text = {name: (src/name).read_text(encoding='utf-8') for name in FILES}
+    text['isolation.js'] = instrument_worker(text['isolation.js'], site/'pl/runtime', 'pl/runtime/')
     info = dict(release=release, film=film, pl=pl,
                 files={n: sha256(v.encode()).hexdigest() for n, v in text.items()})
     rev = sha256(json.dumps(info, sort_keys=True, separators=(',', ':')).encode()).hexdigest()[:24]
@@ -20,7 +22,7 @@ def install_workspace(site, release, film, pl):
     directory.mkdir()
     hashes = {}
     for name, source in text.items():
-        body = source.replace('@@WORKSPACE@@', rev).replace('@@EDITION@@', release)
+        body = source.replace('@@WORKSPACE@@', rev).replace('@@EDITION@@', release).replace('@@FILM@@', film)
         if '@@' in body:
             raise ValueError('Unresolved workspace marker in ' + name)
         data = body.encode()
