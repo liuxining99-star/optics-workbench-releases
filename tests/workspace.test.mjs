@@ -41,12 +41,13 @@ test('the menu saves the active project without leaving raw-coordinate analysis'
 function observe(path,options={}){
   const handlers={},calls=[];
   const self={registration:{scope},addEventListener:(k,fn)=>{handlers[k]=fn;}};
-  const request=new Request(new URL(path,scope),{method:options.method||'GET'});
+  const request=new Request(new URL(path,scope),{method:options.method||'GET',headers:options.headers});
   if(options.navigate)Object.defineProperty(request,'mode',{value:'navigate'});
   if(options.worker)Object.defineProperty(request,'destination',{value:'worker'});
   let result;
-  runInNewContext(worker,{self,URL,Headers,Request,Response,fetch:async req=>{
+  runInNewContext(worker,{self,URL,Headers,Request,Response,fetch:async (req,opts)=>{
     calls.push(req);
+    if(options.fetch)return options.fetch(req,opts);
     const resp=new Response(req.method==='HEAD'?null:'asset',{
       status:options.status||200,headers:{'Content-Type':'application/javascript','X-Check':'retained'}
     });
@@ -56,6 +57,37 @@ function observe(path,options={}){
   handlers.fetch({request,respondWith:promise=>{result=promise;}});
   return {result,calls};
 }
+
+test('only replay a broken PL script download, never a partial request or HTTP refusal',async()=>{
+  const key='pl/workbench.js?v=abc';
+  const cache=[];
+  function script(broken){
+    const r=new Response('workbench',{headers:{'Content-Type':'application/javascript',
+      'Content-Encoding':'br','Content-Length':'17'}});
+    Object.defineProperty(r,'type',{value:'basic'});
+    if(broken)r.arrayBuffer=async()=>{throw new TypeError('incomplete')};
+    return r;
+  }
+  const {result}=observe(key,{fetch:(req,opts)=>{
+    cache.push(opts?.cache||'default');return script(cache.length===1);
+  }});
+  const reply=await result;
+  assert.deepEqual(cache,['default','reload']);
+  assert.equal(reply.headers.get('Content-Length'),'9');
+  assert.equal(reply.headers.get('Content-Encoding'),null);
+  assert.equal(await reply.text(),'workbench');
+  const failed=observe(key,{fetch:()=>script(true)});
+  assert.equal((await failed.result).status,502);
+  assert.equal(failed.calls.length,2);
+  const partial=observe(key,{headers:{Range:'bytes=0-10'},fetch:()=>script(true)});
+  assert.equal((await partial.result).status,200);
+  assert.equal(partial.calls.length,1);
+  for(const status of [403,404,429,503]){
+    const denied=observe(key,{status});
+    assert.equal((await denied.result).status,status);
+    assert.equal(denied.calls.length,1);
+  }
+});
 
 test('shared preferences cannot transfer scientific settings or project data',()=>{
   assert.deepEqual(sanitize(null),{last:'film',start:'last',view:false,panel:false,

@@ -1,16 +1,30 @@
 // Retry only immutable program files. Never replay imports, fits or helper traffic.
 const runtimeFiles=null;
 const transient = new Set([408, 502, 503, 504]);
-async function readAsset(request) {
+async function readAsset(request, script) {
   for (let attempt = 0; ; attempt++) {
     try {
       const response = await fetch(request, attempt ? {cache:'reload'} : {});
+      // Only the small release scripts need to finish before respondWith.
+      // A broken stream after HTTP 200 otherwise bypasses the retry limit
+      // and can leave WebKit unable to load this module in the next frame.
+      if (script && response.status===200 && !response.redirected && response.type==='basic') {
+        const bytes = await response.arrayBuffer();
+        const headers = new Headers(response.headers);
+        headers.delete('Content-Encoding');
+        headers.set('Content-Length',String(bytes.byteLength));
+        return new Response(bytes,{headers});
+      }
       if (!transient.has(response.status) || attempt >= 2 || request.signal.aborted) return response;
       const wait = response.headers.get('Retry-After');
       if (wait && wait !== '0') return response;
       response.body?.cancel().catch(()=>{});
     } catch (error) {
-      if (attempt >= 2 || request.signal.aborted || error.name !== 'TypeError') throw error;
+      if (request.signal.aborted || !['TypeError','NetworkError'].includes(error.name)) throw error;
+      if (attempt >= 2) {
+        if (script) return new Response(null,{status:502,headers:{'Cache-Control':'no-store'}});
+        throw error;
+      }
     }
     await new Promise(done => setTimeout(done, attempt ? 950 : 250));
     request.signal.throwIfAborted();
@@ -28,7 +42,8 @@ self.addEventListener('fetch', event => {
   const isolate = request.mode==='navigate' || request.destination==='worker';
   if (!asset && !isolate) return;
   event.respondWith((async()=>{
-    const response = await (asset ? readAsset(request) : fetch(request));
+    const script = request.destination==='script' && request.url.startsWith(scope+'releases/');
+    const response = await (asset ? readAsset(request,script) : fetch(request));
     if (!isolate || !response.ok || response.redirected || response.type!=='basic') return response;
     const headers = new Headers(response.headers);
     headers.set('Cross-Origin-Opener-Policy','same-origin');

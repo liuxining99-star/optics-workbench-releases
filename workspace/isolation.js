@@ -3,6 +3,24 @@
 const runtimeFiles=null;
 const base=new URL(self.registration.scope);
 const site=new URL('../',base);
+// Never hand a partial PL entry to a frame. Retry a broken download once,
+// without replaying application actions or overriding server instructions.
+async function readEntry(target){
+  for(let attempt=0; ; attempt++){
+    try{
+      const res=await fetch(target,attempt?{cache:'reload'}:{});
+      if(res.status!==200||res.redirected||res.type!=='basic')return res;
+      const bytes=await res.arrayBuffer();
+      const headers=new Headers(res.headers);
+      headers.delete('Content-Encoding');
+      headers.set('Content-Length',String(bytes.byteLength));
+      return new Response(bytes,{headers});
+    }catch(error){
+      if(target.signal.aborted||!['TypeError','NetworkError'].includes(error.name))throw error;
+      if(attempt)return new Response(null,{status:502,headers:{'Cache-Control':'no-store'}});
+    }
+  }
+}
 self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',event=>{
@@ -24,6 +42,8 @@ self.addEventListener('fetch',event=>{
       method:req.method,cache:req.cache,credentials:'omit',redirect:'error',
       signal:req.signal,headers:req.headers
     }):req;
+    if(key==='pl/workbench.js'&&req.method==='GET'&&!req.headers.has('Range')&&!isolate)
+      return readEntry(target);
     const response=await fetch(target);
     if(!response.ok||response.redirected||response.type!=='basic')return response;
     const headers=new Headers(response.headers);

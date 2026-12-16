@@ -57,8 +57,9 @@ def mount_text(text, prefix, build):
         # Keep serving boot.js separately for browsers with an older HTML shell.
         loader=Path(__file__).with_name('boot.js').read_text(encoding='utf-8')
         require('</script' not in loader.lower(), 'Unsafe bootstrap terminator')
-        text=text.replace(old, '<link rel="modulepreload" href="'+entry+'">'
-                          '<script type="module" id="film-entry" data-main="'+entry+'">'+loader+'</script>')
+        # Failed preloads can outlive the entire iframe in WebKit. A direct
+        # import lets a fresh frame actually request the entry again.
+        text=text.replace(old, '<script type="module" id="film-entry" data-main="'+entry+'">'+loader+'</script>')
     return text
 
 def extract_film(archive, target, repo, tag):

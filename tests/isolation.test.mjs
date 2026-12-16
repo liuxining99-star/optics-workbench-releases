@@ -11,6 +11,7 @@ function simulate(path, replies, init={}) {
   let handle, pending;
   const calls=[];
   const request = new Request(new URL(path,scope), init);
+  if(init.script)Object.defineProperty(request,'destination',{value:'script'});
   const self={registration:{scope},addEventListener:(event,listener)=>{
     assert.equal(event,'fetch');
     handle=listener;
@@ -21,12 +22,37 @@ function simulate(path, replies, init={}) {
       calls.push(opts?.cache||'default');
       const reply=replies.shift();
       if (reply instanceof Error) throw reply;
+      if (reply instanceof Response) return reply;
       return new Response('asset',typeof reply==='number'?{status:reply}:reply);
     }
   });
   handle({request, respondWith:value=>{pending=value}});
   return {pending,calls};
 }
+
+test('script downloads must finish inside the retry loop, including a truncated HTTP 200',async()=>{
+  function script(broken){
+    const reply=new Response('entry',{headers:{'Content-Encoding':'gzip','Content-Length':'14',
+      'Content-Type':'application/javascript','X-Check':'kept'}});
+    Object.defineProperty(reply,'type',{value:'basic'});
+    if(broken)reply.arrayBuffer=async()=>{throw new TypeError('stream closed')};
+    return reply;
+  }
+  const good=simulate(file,[script(true),script(false)],{script:true});
+  const res=await good.pending;
+  assert.deepEqual(good.calls,['default','reload']);
+  assert.equal(await res.text(),'entry');
+  assert.equal(res.headers.get('Content-Encoding'),null);
+  assert.equal(res.headers.get('Content-Length'),'5');
+  assert.equal(res.headers.get('X-Check'),'kept');
+  const bad=simulate(file,[script(true),script(true),script(true),script(false)],{script:true});
+  const error=await bad.pending;
+  assert.equal(error.status,502);
+  assert.equal(error.headers.get('Cache-Control'),'no-store');
+  assert.equal(bad.calls.length,3);
+  const other=script(true);
+  assert.equal(await simulate(file,[other]).pending,other);
+});
 
 test('retry immutable files on transient errors, bounded to three attempts', async()=>{
   for(const seq of [[503,200],[new TypeError('disconnected'),504,200],[502,502,502,200]]) {

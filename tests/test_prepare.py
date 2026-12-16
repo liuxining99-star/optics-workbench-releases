@@ -122,7 +122,10 @@ class Packages(unittest.TestCase):
                 self.assertNotIn('science.zip', sw)
             reader = (dst/'workspace/app.mjs').read_text(encoding='utf-8')
             self.assertIn('film/releases/'+manifest['film_build']+'/science-worker.mjs', reader)
-            self.assertEqual((dst/'film/index.html').read_text(encoding='utf-8').count('rel="modulepreload"'),1)
+            entry=(dst/'film/index.html').read_text(encoding='utf-8')
+            self.assertNotIn('rel="modulepreload"',entry)
+            self.assertEqual(entry.count('/static/app.js"'),1)
+            self.assertEqual(entry.count('import(entry.dataset.main)'),1)
 
     def test_previous_build_survives_refresh_and_rollback_without_replacing_the_entry(self):
         with tempfile.TemporaryDirectory() as d:

@@ -40,7 +40,8 @@ async function enablePause() {
   try {
     if (sessionStorage.getItem(key) || navigator.serviceWorker.controller) return false;
     const register = navigator.serviceWorker.register(new URL('isolation.js', root), {scope:root.pathname})
-      .then(() => navigator.serviceWorker.ready).then(reg => reg.scope === root.href);
+      .then(reg => reg?.scope === root.href ? navigator.serviceWorker.ready : null)
+      .then(reg => reg?.scope === root.href);
     const ready = await Promise.race([register, new Promise(done => setTimeout(()=>done(false),3000))]);
     if (ready) sessionStorage.setItem(key,'1');
     return ready;
