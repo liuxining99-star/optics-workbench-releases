@@ -187,10 +187,12 @@ export async function attach(view,api){
   const secondary=film&&!!bar.querySelector('#home');
   const ready=()=>film?secondary||(!bar.inert&&doc.querySelector('#operations[data-mode]')):
     doc.querySelector('#peaks-tab:not([hidden])')&&doc.querySelector('#graphs .plot');
-  const start=Date.now();
+  // The film toolbar stays inert while the local runtime and experiment
+  // are restored. This can outlast the HTML load on a slow connection.
+  const start=Date.now(),timeout=film?120000:30000;
   while(!ready()){
     if(frame.contentDocument!==doc)throw new Error('工作区已经切换。');
-    if(Date.now()-start>30000)throw new Error(labels[id]+'尚未就绪，请稍后重试。');
+    if(Date.now()-start>timeout)throw new Error(labels[id]+'尚未就绪，请稍后重试。');
     await sleep(70);
   }
   await isolatedStyle(doc);

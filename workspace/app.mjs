@@ -21,6 +21,8 @@ function notice(text,callback=null,caption='重试'){
   $('#action').textContent=caption;
   $('#action').onclick=()=>{notice('');callback?.();};
   if(text&&!callback)timer=setTimeout(()=>notice(''),5500);
+  const action=$('#action').onclick;
+  return ()=>{if($('#action').onclick===action)notice('');};
 }
 $('#dismiss').onclick=()=>notice('');
 
@@ -212,12 +214,17 @@ async function rebind(view){
   if(views.get(view.id)!==view)return;
   const ticket=view.attachment=Symbol();
   clearTimeout(view.retryTimer);
+  let clearPending;
+  const pending=setTimeout(()=>{
+    if(view.attachment===ticket&&active==='film'&&view.id===active&&!view.failed&&$('#banner').hidden)
+      clearPending=notice('正在恢复膜厚实验，可先使用退火光谱。',()=>choose('pl'),'切到退火光谱');
+  },2500);
   try{
     await attach(view,api);
     if(view.attachment!==ticket)return;
     if(view.id===active){
       view.frame.inert=false;
-      prefs.apply(view);recovery(view);notice('');
+      prefs.apply(view);recovery(view);
     }
   }catch{
     if(view.attachment!==ticket)return;
@@ -226,6 +233,9 @@ async function rebind(view){
     view.task={state:'failed',label:'加载异常'};
     view.frame.inert=true;
     if(view.id===active)recovery(view);
+  }finally{
+    clearTimeout(pending);
+    clearPending?.();
   }
   refresh();
 }
