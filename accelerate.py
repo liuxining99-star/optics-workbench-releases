@@ -8,6 +8,7 @@ import sys
 import tempfile
 
 from prepare import require, once
+from workspace_site import install_workspace, check_workspace
 
 VERSION = '0.28.1'
 ENTRY = re.compile(r'(?:entry|part)-[A-Z0-9]{8}\.js')
@@ -81,6 +82,38 @@ def bundle(root, compiler):
         return outputs, preload
 
 
+def workspace_entry(text, compiler, names):
+    """Compile the four UI modules. The Origin integration remains a lazy import."""
+    require(len(names) == len(set(names)) and 1 < len(names) <= 8 and
+            STYLES.fullmatch(names[0]) and all(ENTRY.fullmatch(n) for n in names[1:]),
+            'Unexpected workspace preload list')
+    assets = ['static/'+name for name in names]+['science-build.json']
+    page = once(text['index.html'], 'const filmAssets=[];', 'const filmAssets='+json.dumps(assets)+';')
+    files = ['app.mjs', 'preferences.mjs', 'panels.mjs', 'flow.mjs']
+    with tempfile.TemporaryDirectory() as tmp:
+        base = Path(tmp)
+        for name in files:
+            (base/name).write_bytes(text[name].encode())
+        subprocess.run([str(compiler), 'app.mjs', '--bundle', '--format=esm', '--charset=utf8',
+            '--platform=browser', '--target=chrome110,edge110', '--minify-whitespace',
+            '--external:./origin-plot.mjs*', '--outfile=shell.mjs', '--metafile=inputs.json'],
+            cwd=base, check=True, timeout=30)
+        meta = json.loads((base/'inputs.json').read_bytes())
+        require(set(meta['inputs']) == {'app.mjs', *(x+'?v=@@WORKSPACE@@' for x in files[1:])}
+                and list(meta['outputs']) == ['shell.mjs'], 'Unexpected workspace module')
+        deps = meta['outputs']['shell.mjs']['imports']
+        require(len(deps)==1 and deps[0].get('external') and deps[0]['kind']=='dynamic-import'
+                and deps[0]['path']=='./origin-plot.mjs?v=@@WORKSPACE@@', 'Unexpected lazy import')
+        code = (base/'shell.mjs').read_bytes().decode()
+        require(0<len(code)<250000 and str(base) not in code and 'sourceMappingURL=' not in code,
+                'Invalid workspace bundle')
+    for name in files[1:]:
+        page = once(page, '<link rel="modulepreload" href="./'+name+'?v=@@WORKSPACE@@">', '')
+    text['app.mjs'] = code
+    text['workbench.css'] = text['flow.css']+'\n'+text['workbench.css']
+    text['index.html'] = once(page, '<link rel="stylesheet" href="./flow.css?v=@@WORKSPACE@@">', '')
+
+
 def accelerate(site, compiler):
     site, compiler = Path(site), Path(compiler).resolve()
     version_file = site/'version.json'
@@ -99,7 +132,7 @@ def accelerate(site, compiler):
     assets = index['files']
     # Keep the immutable modules and styles for standalone pages, for cached
     # HTML, and for a browser that is still running the prior version.
-    added = []
+    added, startup = [], []
     for build in [current, version.get('previous_film',{}).get('build')]:
         if not build:
             continue
@@ -120,6 +153,7 @@ def accelerate(site, compiler):
             css = film_styles(root/'static', names)
             sheet = 'entry-'+sha256(css).hexdigest()[:16]+'.css'
             generated[sheet] = css
+            startup = [sheet, *preload]
             links = ['<link rel="stylesheet" data-chart-workbench href="'+prefix+sheet+'">'] + [
                 '<link rel="modulepreload" href="'+prefix+js+'">' for js in preload]
             html = style.sub('', html)
@@ -147,6 +181,19 @@ def accelerate(site, compiler):
     index['startup'] = sorted(added)
     mf.write_bytes((json.dumps(index,indent=2,sort_keys=True)+'\n').encode())
     version['film_manifest_sha256'] = sha256(mf.read_bytes()).hexdigest()
+    if startup and version.get('spectrum_commands'):
+        # Use the exact verified list, including only static imports. A cold
+        # start no longer needs to download and parse the film page first.
+        folder = 'releases/'+current+'/'
+        require(folder+'science-build.json' in assets and
+                all(folder+'static/'+name in added for name in startup), 'Unpinned startup resources')
+        check_workspace(site, version)
+        old = version['workspace_build']
+        version.update(install_workspace(site, version['release'], current, version['workbench_build'],
+            optimize=lambda text: workspace_entry(text, compiler, startup)))
+        portal = site/'index.html'
+        portal.write_bytes(portal.read_bytes().replace(old.encode(), version['workspace_build'].encode()))
+        check_workspace(site, version)
     version_file.write_bytes((json.dumps(version,indent=2)+'\n').encode())
     print('Bound',len(added),'startup assets to the verified site.')
 

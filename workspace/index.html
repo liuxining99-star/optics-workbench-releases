@@ -23,6 +23,7 @@ if (navigator.serviceWorker) {
     const options={credentials:'omit',redirect:'error',cache:'force-cache',keepalive:true};
     const warm=url=>fetch(url,options).then(r=>r.arrayBuffer()).catch(()=>{});
     const seen=new Set();
+    const filmAssets=[];
     const prime=id=>{
       if(seen.has(id))return;
       seen.add(id);
@@ -30,18 +31,11 @@ if (navigator.serviceWorker) {
         if(!crossOriginIsolated)warm('./pl-entry.html?v=@@WORKSPACE@@');
         warm('./light-workbench.js?v=@@WORKSPACE@@');
       }
-      if(id==='film')primeFilm();
+      if(id==='film'){
+        warm('../film/?v=@@EDITION@@');
+        for(const name of filmAssets)warm('../film/releases/@@FILM@@/'+name);
+      }
     };
-    async function primeFilm(){
-      try {
-        const response=await fetch('../film/?v=@@EDITION@@',options);
-        if(!response.ok)return;
-        const root='../film/releases/@@FILM@@/static/';
-        const html=(await response.text()).slice(0,4500);
-        const assets=html.matchAll(/\/static\/((?:entry|part)-[A-Z0-9]{8}\.js|entry-[a-f0-9]{16}\.css)"/g);
-        for(const name of new Set(Array.from(assets,m=>m[1]).slice(0,6)))warm(root+name);
-      }catch{} // Navigation still fetches the selected application normally.
-    }
     window.opticsStartup.prime=prime;
     if(film)prime('film');
     if(location.hash==='#pl')prime('pl');

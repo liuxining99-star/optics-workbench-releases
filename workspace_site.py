@@ -32,7 +32,7 @@ def light_entry(site):
     return dict(zip(LIGHT_PL, (html, code, codec[1])))
 
 
-def install_workspace(site, release, film, pl):
+def install_workspace(site, release, film, pl, *, optimize=None):
     """Normalize only our UI sources. Never rewrite the engines or packaged projects."""
     src = Path(__file__).with_name('workspace')
     text = {name: (src/name).read_text(encoding='utf-8') for name in FILES}
@@ -50,11 +50,13 @@ def install_workspace(site, release, film, pl):
     text['app.mjs'] = text['app.mjs'].replace('@@FLOW@@','yes' if unified else 'no')
     if not unified:
         text['index.html'] = text['index.html'].replace('href="./flow.css?', 'disabled href="./flow.css?')
+    elif optimize:
+        optimize(text)
     info = dict(release=release, film=film, pl=pl,
                 files={n: sha256(v.encode()).hexdigest() for n, v in text.items()})
     rev = sha256(json.dumps(info, sort_keys=True, separators=(',', ':')).encode()).hexdigest()[:24]
     directory = site / 'workspace'
-    directory.mkdir()
+    directory.mkdir(exist_ok=bool(optimize))
     hashes = {}
     for name, source in text.items():
         body = source.replace('@@WORKSPACE@@', rev).replace('@@EDITION@@', release).replace('@@FILM@@', film)

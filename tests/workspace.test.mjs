@@ -12,7 +12,7 @@ const head=readFileSync(new URL('../workspace/index.html',import.meta.url),'utf8
   .split('<script>')[1].split('</script>')[0].replaceAll('@@LIGHTPL@@','yes')
   .replaceAll('@@WORKSPACE@@','a'.repeat(24)).replaceAll('@@FILM@@','b'.repeat(24))
   .replaceAll('@@EDITION@@','v1');
-async function prime(hash,{saveData=false,isolated=false,html=''}={}){
+async function prime(hash,{saveData=false,isolated=false,assets=[]}={}){
   const calls=[],scopes=[],window={};
   const navigator={connection:{saveData},serviceWorker:{register:async path=>{scopes.push(path);}}};
   const fetch=async(path,opts)=>{
@@ -21,9 +21,10 @@ async function prime(hash,{saveData=false,isolated=false,html=''}={}){
     assert.equal(opts.redirect,'error');
     assert.equal(opts.body,undefined);
     calls.push(path);
-    return new Response(html);
+    return new Response('resource');
   };
-  runInNewContext(head,{window,navigator,location:{hash},crossOriginIsolated:isolated,fetch});
+  const code=head.replace('const filmAssets=[];', 'const filmAssets='+JSON.stringify(assets)+';');
+  runInNewContext(code,{window,navigator,location:{hash},crossOriginIsolated:isolated,fetch});
   await new Promise(resolve=>setImmediate(resolve));
   return {calls,scopes,start:window.opticsStartup};
 }
@@ -43,13 +44,13 @@ test('overlap only the selected static entry across the isolation navigation',as
   assert.deepEqual((await prime('#unknown')).calls,[]);
 });
 
-test('switching tabs starts a pin once and never fetches an arbitrary link from markup',async()=>{
-  const html=['entry-A2B3C4D5.js','entry-A2B3C4D5.js','../../api/save','not-a-program.js','entry-0123456789abcdef.css']
-    .map(x=>'<link href="https://other.invalid/static/'+x+'">').join('');
-  const film=await prime('#raw-t',{html}),root='../film/releases/'+'b'.repeat(24)+'/static/';
+test('switching tabs starts the build-time entry list just once, even with repeated clicks',async()=>{
+  const assets=['static/entry-A2B3C4D5.js','static/entry-0123456789abcdef.css'];
+  const film=await prime('#raw-t',{assets}),root='../film/releases/'+'b'.repeat(24)+'/static/';
   assert.deepEqual(film.scopes,['./isolation.js','../film/isolation.js']);
   assert.deepEqual(film.calls,['../film/?v=v1',root+'entry-A2B3C4D5.js',root+'entry-0123456789abcdef.css']);
-  const shell=await prime('',{isolated:true,html});
+  assert.deepEqual((await prime('#film')).calls,['../film/?v=v1']);
+  const shell=await prime('',{isolated:true,assets});
   for(const name of ['film','film','pl','pl','../stuff'])shell.start.prime(name);
   await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual([...shell.calls].sort(),[...film.calls,'./light-workbench.js?v='+'a'.repeat(24)].sort());

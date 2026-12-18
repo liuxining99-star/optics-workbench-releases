@@ -7,12 +7,20 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from accelerate import combine_css
+from accelerate import combine_css, workspace_entry
 from verify_pages import fingerprint
 from workspace_site import LIGHT_PL, light_entry
 
 
 class TestStartup(unittest.TestCase):
+    def test_only_compiler_output_names_can_be_requested_on_startup(self):
+        css, js = 'entry-0123456789abcdef.css', 'entry-ABCDEFGH.js'
+        for invalid in [[], [js], [css], [js, css], [css, js, js],
+                        [css, '../'+js], [css, 'https://example.invalid/'+js],
+                        [css, js+'?action=save'], [css, js, 'science-worker.mjs']]:
+            with self.assertRaisesRegex(ValueError, 'preload list'):
+                workspace_entry({}, None, invalid)
+
     def test_on_demand_decoder_preserves_program_and_offline_entry(self):
         with TemporaryDirectory() as directory:
             site = Path(directory)
