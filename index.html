@@ -199,6 +199,12 @@ function pin(tag,build){
   }
 }
 pin(current);
+// The small, shared shell can be ready before a spectrum type is chosen.
+// No program, workbook codec or solver is requested on the landing page.
+if(/^[a-f0-9]{24}$/.test(suite)&&navigator.serviceWorker&&!navigator.connection?.saveData&&!document.hidden){
+  navigator.serviceWorker.register('./workspace/isolation.js',{scope:'./workspace/',updateViaCache:'none'}).catch(()=>{});
+  fetch('./workspace/?v='+suite,{credentials:'omit',redirect:'error',priority:'low',keepalive:true}).catch(()=>{});
+}
 let checking=false, checkedAt=0, refreshed=retried;
 async function checkEntry(){
   if(checking||document.hidden||dialog.open||Date.now()-checkedAt<30000)return;

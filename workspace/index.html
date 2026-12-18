@@ -17,15 +17,34 @@ if (navigator.serviceWorker) {
   };
   const film=['#film','#transmission','#raw-t','#raw-r'].includes(location.hash);
   window.opticsStartup={worker:start('./'),film:film&&start('../film/')};
-  if (!crossOriginIsolated&&!navigator.connection?.saveData) {
-    const options={credentials:'omit',redirect:'error',cache:'force-cache'};
+  if (!navigator.connection?.saveData) {
+    // The first navigation may finish before these public GETs. Let the
+    // browser finish them and share its HTTP cache with the isolated page.
+    const options={credentials:'omit',redirect:'error',cache:'force-cache',keepalive:true};
     const warm=url=>fetch(url,options).then(r=>r.arrayBuffer()).catch(()=>{});
-    if(location.hash==='#pl'&&'@@LIGHTPL@@'==='yes')warm('./light-workbench.js?v=@@WORKSPACE@@');
-    if(film)fetch('../film/?v=@@EDITION@@',options).then(r=>r.ok?r.text():'').then(html=>{
-      const root='../film/releases/@@FILM@@/static/';
-      const assets=html.slice(0,4500).matchAll(/\/static\/((?:entry|part)-[A-Z0-9]{8}\.js|entry-[a-f0-9]{16}\.css)"/g);
-      for(const name of new Set(Array.from(assets,m=>m[1]).slice(0,6)))warm(root+name);
-    }).catch(()=>{});
+    const seen=new Set();
+    const prime=id=>{
+      if(seen.has(id))return;
+      seen.add(id);
+      if(id==='pl'&&'@@LIGHTPL@@'==='yes'){
+        if(!crossOriginIsolated)warm('./pl-entry.html?v=@@WORKSPACE@@');
+        warm('./light-workbench.js?v=@@WORKSPACE@@');
+      }
+      if(id==='film')primeFilm();
+    };
+    async function primeFilm(){
+      try {
+        const response=await fetch('../film/?v=@@EDITION@@',options);
+        if(!response.ok)return;
+        const root='../film/releases/@@FILM@@/static/';
+        const html=(await response.text()).slice(0,4500);
+        const assets=html.matchAll(/\/static\/((?:entry|part)-[A-Z0-9]{8}\.js|entry-[a-f0-9]{16}\.css)"/g);
+        for(const name of new Set(Array.from(assets,m=>m[1]).slice(0,6)))warm(root+name);
+      }catch{} // Navigation still fetches the selected application normally.
+    }
+    window.opticsStartup.prime=prime;
+    if(film)prime('film');
+    if(location.hash==='#pl')prime('pl');
   }
 }
 </script>

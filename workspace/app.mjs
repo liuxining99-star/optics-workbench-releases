@@ -237,7 +237,13 @@ async function setup(){
       navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true});
     }),2000,'浏览器尚未接管工作台');
     sessionStorage.setItem(key,rev);
-    location.reload();
+    // Replace the empty document once, using normal navigation caching. A
+    // forced reload revalidates the shell we just received. A distinct URL
+    // prevents a route such as #pl from becoming a same-document hash jump.
+    const initial=location.href,transient=new URL(initial);
+    transient.searchParams.append('_setup','1');
+    history.replaceState(history.state,'',transient);
+    location.replace(initial);
     return true;
   }catch{return false;}
 }
@@ -250,6 +256,7 @@ function filmReady(){
   return filmActivation;
 }
 async function source(id){
+  if(crossOriginIsolated)window.opticsStartup?.prime?.(id);
   if(id==='film'&&crossOriginIsolated)await filmReady();
   const alias=id==='pl'&&crossOriginIsolated&&navigator.serviceWorker?.controller;
   const url=new URL(id+'/',alias?base:site);
