@@ -143,6 +143,25 @@ test('only read-only public PL resources and the release check get aliases',asyn
   assert.equal(missing.calls.length,1);
 });
 
+test('only a versioned PL navigation uses the lightweight entry',async()=>{
+  const rev='a'.repeat(24),key='pl/?v=v1&ui='+rev;
+  const fast=observe(key,{navigate:true});
+  assert.equal((await fast.result).headers.get('Cross-Origin-Embedder-Policy'),'require-corp');
+  assert.equal(fast.calls[0].url,scope+'pl-entry.html?v='+rev);
+  assert.equal(fast.calls[0].credentials,'omit');
+  assert.equal(fast.calls[0].redirect,'error');
+  for(const [path,options] of [[key,{}],['pl/?ui=bad',{navigate:true}],['pl/?ui=..%2Fapi',{navigate:true}]]){
+    const regular=observe(path,options);
+    await regular.result;
+    assert.equal(regular.calls[0].url,'https://example.test/optics/'+path);
+  }
+  const program=observe('light-workbench.js?v='+rev);
+  assert.equal(await (await program.result).text(),'asset');
+  assert.equal(program.calls[0].url,scope+'light-workbench.js?v='+rev);
+  assert.equal(observe('light-workbench.js',{method:'POST'}).result,undefined);
+  assert.equal(observe('excel-codec.txt').result,undefined);
+});
+
 test('never rewrite helper, experiment, other site or write requests',()=>{
   for(const [path,options] of [
     ['../film/'],['../pl/'],['api/save'],['pl/api/import'],['pl/private/archive'],

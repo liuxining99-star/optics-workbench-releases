@@ -65,6 +65,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 previous.py "$RUNNER_TEMP/public-site"
+      - name: Combine startup resources from the verified browser assets
+        run: |
+          npm ci --prefix .github/startup --ignore-scripts --no-fund --no-audit
+          python3 accelerate.py "$RUNNER_TEMP/public-site" .github/startup/node_modules/@esbuild/linux-x64/bin/esbuild
       - name: Bind public checks to the exact files being uploaded
         id: expected
         run: |

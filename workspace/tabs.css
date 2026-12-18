@@ -121,3 +121,123 @@ header.suite-bar:has(#open[data-file-import]:not([hidden])){
     & #export .export-list{max-height:calc(100dvh - 150px)}
   }
 }
+
+/* The outer navigation owns the shared actions. Retain secondary toolbars. */
+body.has-workflow:not(.all-commands) header.suite-bar:not(:has(#home)) > .suite-switch,
+body.has-workflow:not(.all-commands) header.suite-bar:not(:has(#home)) :is(#import,#top-archive,#find-command,[data-open=imports],[data-open=exports]),
+body.has-workflow:not(.all-commands) #transmission-stage :is(#tx-save,#tx-load,#tx-back,#tx-counts),
+body.has-workflow:not(.all-commands) header.suite-bar :is(#interface-button,#optical-open,[data-quick-command=preferences]),
+body.has-workflow:not(.all-commands) #transmission-stage :is(#mt-save,#mt-load,#mt-export,#abs-t-csv,#abs-t-png),
+body.has-workflow:not(.all-commands) #transmission-stage .mt-bar:has(#mt-message:empty):has(#mt-origin[hidden]),
+:host-context(body.has-workflow:not(.all-commands)) header.suite-bar > .suite-switch,
+body.has-workflow.using-transmission:not(.all-commands)>.suite-bar{display:none!important}
+body.has-workflow:not(.all-commands) header.suite-bar:not(:has(#home)){background:#f7faff;border-bottom:1px solid #dfe7f1;min-height:39px;padding-top:3px;padding-bottom:3px}
+body.has-workflow.using-transmission #import-warning-details,body.has-workflow.using-transmission #notice:not(.error):has(+ #import-warning-details:not([hidden])){display:none}
+body.has-workflow:not(.all-commands) #transmission-stage{margin-top:6px;position:relative}
+body.has-workflow:not(.all-commands) #transmission-stage .tx-tabs button{font:550 14px/1.35 "Segoe UI","Microsoft YaHei UI",sans-serif}
+body.has-workflow:not(.all-commands) #transmission-stage .tx-tabs button[aria-pressed=true]{color:#104eb4;font-weight:650}
+body.has-workflow:not(.all-commands) #transmission-stage .ts-file{align-items:center}
+body.has-workflow:not(.all-commands) #transmission-stage .ts-drop:hover{background:#eef5ff}
+@media(min-width:740px){
+ body.has-workflow:not(.all-commands) #transmission-stage .abs-mode{position:absolute;top:4px;right:14px;margin:0}
+ body.has-workflow:not(.all-commands) #transmission-stage .abs-mode button{line-height:17px}
+ @container transmission (min-width:1000px){
+   body.has-workflow:not(.all-commands) #transmission-stage .ts-workspace :is(.ts-graph,.ts-drop){min-height:clamp(395px,calc(100dvh - 161px),1270px);max-height:clamp(476px,calc(100dvh - 148px),1290px)}
+ }
+ body.has-workflow:not(.all-commands) #transmission-stage .ts-options{gap:12px}
+}
+@media(max-width:740px){
+ body.has-workflow:not(.all-commands) header.bar.suite-bar:has(#peaks-tab){min-height:0;height:auto;grid-auto-rows:min-content}
+}
+body.has-workflow:not(.all-commands) #transmission-stage .tx-tabs{background:#f7faff}
+body.has-workflow:not(.all-commands) #transmission-stage #mt-transmission{padding-top:8px}
+body.has-workflow:not(.all-commands) #transmission-stage .mt-bar{padding-top:7px}
+body.has-workflow:not(.all-commands) #transmission-stage .mt-bar small{font-size:12px}
+/* Start with an actionable import area. All four real charts stay mounted. */
+#reflect-start,#start-layout,#wide-charts{display:none}
+body.has-workflow:not(.all-commands,.using-transmission) .workspace:has(#chart-grid.first-import){
+ grid-template-columns:minmax(0,1fr);
+}
+body.has-workflow:not(.all-commands,.using-transmission) .workspace:has(#chart-grid.first-import) :is(.results,#results-resizer,#operations),
+body.has-workflow:not(.all-commands) #chart-grid.first-import{display:none!important}
+body.has-workflow:not(.all-commands) #reflect-start:not([hidden]){
+ display:grid;align-items:stretch;grid-template-columns:minmax(0,1fr) clamp(280px,25vw,355px);gap:clamp(14px,2vw,36px);
+ min-width:0;min-height:clamp(405px,calc(100dvh - 144px),1250px);padding:clamp(15px,2vw,32px);
+ border-radius:12px;background:#fff;border:1px solid #dce5f0
+}
+#reflect-start .start-methods{align-self:center;display:grid;gap:6px;min-width:0}
+#reflect-start .start-methods h2{font-size:16px;color:#1e344e;padding:6px 13px 10px;margin:0}
+#reflect-start .start-methods button{
+ display:grid;gap:6px;padding:16px 26px 16px 13px;justify-items:start;text-align:left;
+ position:relative;border:0;white-space:normal;font-weight:400;font-size:13px;color:#536a84
+}
+#reflect-start .start-methods button::after{
+ content:"";border:solid #6990bb;border-width:1.5px 1.5px 0 0;transform:rotate(45deg);
+ width:7px;height:7px;position:absolute;right:10px;top:calc(50% - 4px)
+}
+#reflect-start .start-methods b{font-size:15px;color:#1854a2;font-weight:600}
+#reflect-start .start-methods button:hover{background:#f4f8ff;box-shadow:none}
+body.has-workflow:not(.all-commands) :is(#start-layout,#wide-charts):not([hidden]){
+ display:inline-flex;margin-left:auto;border:1px solid #cddcec;background:white;color:#2158a0;
+ font-size:13px;line-height:18px;padding:4px 10px;white-space:nowrap;border-radius:6px
+}
+body.has-workflow:not(.all-commands) #wide-charts:not([hidden]){margin-left:3px}
+body.has-workflow:not(.all-commands) #wide-charts[aria-pressed=true]{background:#e4efff;border-color:#bdd3f5}
+body.charts-wide:not(.all-commands,.using-transmission) .workspace{grid-template-columns:minmax(0,1fr)}
+body.charts-wide:not(.all-commands,.using-transmission) :is(#operations,#results,#results-resizer,#workspace-status){display:none!important}
+@media(min-width:760px){
+ body.charts-wide:not(.all-commands) #chart-grid{--card-height:clamp(275px,calc(50dvh - 52px),1050px)}
+ body.charts-wide:not(.all-commands) #chart-grid:not(.review-layout):is([data-folded='2'],[data-folded='3']){
+  grid-template-rows:minmax(clamp(390px,calc(100dvh - 98px),1740px),auto)
+ }
+}
+body.has-workflow #graph-properties .ge-content label:has(select[data-name=family]){grid-column:1/-1}
+#reflect-start .start-body{
+ display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;color:#4a6380;
+ width:100%;height:100%;border:1.5px dashed #b9cde4;border-radius:9px;background:#f9fbff;
+ text-align:center;font:14px/1.55 "Segoe UI","Microsoft YaHei UI",sans-serif;padding:18px 8px
+}
+#reflect-start strong{font-weight:650;font-size:21px;letter-spacing:.02em;color:#172f4d}
+#reflect-start .start-body svg{color:#2868c5;width:112px;height:62px;display:block;opacity:1;margin-bottom:5px}
+#reflect-start .start-body div{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+#reflect-start button{padding:8px 15px;border-radius:7px;line-height:1.5;font-weight:550;background:#fff;border:1px solid #cbd9eb;color:#20529b}
+#reflect-start .start-primary{background:#195fc7;color:#fff;border-color:#195fc7}
+#reflect-start .start-links{margin:0;gap:16px}
+#reflect-start .start-links button{padding:2px 5px;border:none;background:none;font-size:13px;font-weight:450;color:#456892}
+#reflect-start button:hover{box-shadow:inset 0 0 0 50px #264e930d}
+#reflect-start .start-links button:hover{background:none;text-decoration:underline}
+body.has-workflow:not(.all-commands) #overview-section:has(#reflect-start:not([hidden])) .group-picker{display:none}
+body.has-workflow:not(.all-commands,.using-transmission):has(#chart-grid.first-import) .topbar :is(#run-top:disabled,#workspace-layout){display:none}
+body.has-workflow:not(.all-commands) #workspace-status .release-status{display:none}
+body.has-workflow:not(.all-commands) #transmission-stage .ts-drop{background:#f8fcfb;border-color:#aed3cd}
+body.has-workflow:not(.all-commands) #transmission-stage .ts-drop svg{stroke:#0e827b}
+body.has-workflow:not(.all-commands) #transmission-stage .ts-drop strong{font-size:19px;color:#193f45}
+body.has-workflow:not(.all-commands) #transmission-stage .ts-drop span{text-wrap:balance}
+body.has-workflow:not(.all-commands) .ts-workspace:has(.ts-drop:not([hidden])) #abs-t-open{display:none}
+body.has-workflow:not(.all-commands) #transmission-stage .tx-tabs button[aria-pressed=true],
+body.has-workflow:not(.all-commands) #transmission-stage .abs-mode button[aria-pressed=true]{background:#e1f5f2;color:#07675f}
+body.has-workflow:not(.all-commands) #transmission-stage #abs-t-open{background:#08756f;color:white;border-color:#08756f}
+body.has-workflow:not(.all-commands) #transmission-stage #abs-t-open:hover{background:#075d59}
+body.has-workflow:not(.all-commands) #transmission-stage .ts-options{background:#fafcfe;border-color:#dbe5ef;border-radius:10px;padding:15px}
+body.has-workflow:not(.all-commands) #transmission-stage .ts-options :is(input,select){border-radius:6px;border-color:#c9d7e5}
+body.has-workflow:not(.all-commands) #transmission-stage .ts-results strong{font-variant-numeric:tabular-nums;margin-top:4px}
+body.has-workflow:not(.all-commands) #transmission-stage .ts-results div{padding:11px 12px;background:#e8f7f4;color:#095d58}
+body.has-workflow:not(.all-commands) #transmission-stage .ts-results div+div{background:#edf3fc;color:#22538d}
+body.has-workflow:not(.all-commands) :is(#chart-grid .plot-card,#graphs .plot,.results,.ts-graph .plot-card){border-radius:10px;box-shadow:0 1px 2px #17325405;border-color:#d6e1ee}
+html:not([data-pl05-dark]) body.has-workflow:not(.all-commands) #graphs .plot header{background:white;padding:6px 10px 4px}
+body.has-workflow #graphs .reading{font-variant-numeric:tabular-nums}
+@media(max-width:815px){
+ body.has-workflow:not(.all-commands) #reflect-start:not([hidden]){grid-template-columns:1fr;gap:10px;min-height:auto}
+ #reflect-start .start-body{min-height:306px}
+ #reflect-start .start-methods{gap:1px}
+ #reflect-start .start-methods button{padding-block:10px}
+ #reflect-start .start-methods h2{padding-bottom:0;font-size:14px}
+}
+@media(max-width:630px){
+ #reflect-start .start-body{font-size:13px}
+ #reflect-start .start-body div{gap:6px}
+ #reflect-start button{padding:7px 10px}
+ body.has-workflow:not(.all-commands) #reflect-start:not([hidden]){min-height:315px;padding:8px}
+ body.has-workflow:not(.all-commands) #transmission-stage .ts-options{padding:10px}
+ body.has-workflow:not(.all-commands) #transmission-stage .ts-drop strong{font-size:16px}
+}

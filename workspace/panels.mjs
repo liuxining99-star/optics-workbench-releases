@@ -27,10 +27,12 @@ export function actions(view){
   if(!root)return {};
   // Raw-coordinate analysis has no parent project to merge into. In that
   // mode the hidden "save-unified" button actually leaves the analysis.
+  const trans=film&&root.body?.classList.contains('using-transmission');
   const rawPeaks=root!==view.doc&&root.getElementById('save-unified')?.hidden;
-  const save=root.getElementById(film?'archive-save':root===view.doc?'save-project':rawPeaks?'save':'save-unified');
+  const counts=trans&&root.getElementById('abs-counts')?.getAttribute('aria-pressed')==='true';
+  const save=root.getElementById(counts?'mt-save':trans?'tx-save':film?'archive-save':root===view.doc?'save-project':rawPeaks?'save':'save-unified');
   const settings=root.getElementById(film?'appearance-open':'interface-button');
-  const saveLabel=film?'导出膜厚工程':rawPeaks?'另存分峰工程':'保存退火工程';
+  const saveLabel=counts?'保存三谱设置':trans?'保存透射工程':film?'导出膜厚工程':rawPeaks?'另存分峰工程':'保存退火工程';
   return {save,settings,saveLabel};
 }
 export function modal(view){
@@ -105,8 +107,13 @@ function bind(view,api){
   const {doc,id}=view;
   const ctl=view.controller=new AbortController();
   const signal=ctl.signal;
+  let priorSave,disabled;
   const changed=()=>{
     if(signal.aborted)return;
+    const button=actions(view).save;
+    if(priorSave!==button||disabled!==button?.disabled){
+      priorSave=button;disabled=button?.disabled;api.refresh();
+    }
     const task=activity(view);
     if(!task&&!view.task)return;
     if(task&&view.task?.state===task.state&&view.task.label===task.label&&view.task.count===task.count)return;
@@ -122,9 +129,12 @@ function bind(view,api){
     const node=root?.getElementById(id);
     if(node)observer.observe(node,{attributes:true,childList:true,attributeFilter:['hidden','value','max','disabled','open']});
   };
-  const fields=view.diagnostic?['run']:id==='film'?['top-task-status','pause-fit','progress']:
+  const fields=view.diagnostic?['run']:id==='film'?['top-task-status','pause-fit','progress','archive-save','tx-save']:
     ['cancel-fit','fit-progress','cancel-origin-pack','save-project','choose-files'];
   for(const key of fields)watch(doc,key);
+  if(id==='film'&&doc.getElementById('mt-transmission')){
+    observer.observe(doc.getElementById('mt-transmission'),{subtree:true,attributes:true,attributeFilter:['aria-pressed']});
+  }
   if(id==='pl'){
     const stage=doc.getElementById('analysis-stage');
     if(stage){

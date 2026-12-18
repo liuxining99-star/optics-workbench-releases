@@ -4,7 +4,7 @@ from hashlib import sha256
 from http.client import HTTPException
 from html.parser import HTMLParser
 from pathlib import Path
-from workspace_site import ROUTES, check_workspace
+from workspace_site import ROUTES, LIGHT_PL, check_workspace
 from time import sleep
 from urllib.request import Request, urlopen
 import argparse
@@ -34,13 +34,28 @@ def paths(film, previous=''):
 
 
 def fingerprint(targets, read):
+    extra = []
     def measure(name):
         data = read(name)
         if not data:
             raise ValueError('Empty response at /' + name)
+        if name == 'version.json':
+            files = json.loads(data).get('workspace_files', {})
+            if set(LIGHT_PL).intersection(files):
+                if not set(LIGHT_PL).issubset(files):
+                    raise ValueError('Incomplete integrated PL entry')
+                extra.extend('workspace/'+item for item in LIGHT_PL)
+        if name == 'film/film-manifest.json':
+            manifest = json.loads(data)
+            for path in manifest.get('startup', []):
+                if (not re.fullmatch(r'releases/[0-9a-f]{24}/static/(?:(?:entry|part)-[A-Z0-9]{8}\.js|entry-[0-9a-f]{16}\.css)',path)
+                        or path not in manifest['files'] or len(extra) >= 48):
+                    raise ValueError('Invalid startup file list')
+                extra.append('film/'+path)
         return name, sha256(data).hexdigest()
     with ThreadPoolExecutor(max_workers=4) as pool:
         measured = dict(pool.map(measure, targets))
+        measured.update(pool.map(measure, extra))
     return sha256(json.dumps(measured, sort_keys=True).encode()).hexdigest()
 
 

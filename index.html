@@ -2,107 +2,173 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="optics-release" content="@@PORTAL_RELEASE@@">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>光谱分析工作台</title>
+<meta name="optics-release" content="@@PORTAL_RELEASE@@">
+<title>光谱工作台 · 透射率、反射率与荧光分析</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='9' fill='%231857c4'/%3E%3Cpath d='M4 24H9C13 24 14 8 18 8S23 24 27 24H32' fill='none' stroke='white' stroke-width='2.6'/%3E%3C/svg%3E">
 <style>
-:root{color-scheme:light;font-family:"Segoe UI","Microsoft YaHei",sans-serif;color:#132f56;background:#f4f8fe;--blue:#175ed5}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:linear-gradient(180deg,#eaf3ff 0,#f6f9fe 60%,#f6f9fe)}
-main{width:min(1100px,92%);margin:auto;padding:clamp(42px,10vh,100px) 0 24px}
-header{display:flex;gap:18px;align-items:center;margin-bottom:32px}
-header svg{width:58px;height:58px;color:white;background:var(--blue);border-radius:15px;padding:9px}
-h1,h2,p{margin:0}h1{font-size:clamp(30px,3vw,38px);letter-spacing:.04em;font-weight:680}
-header p{margin-top:5px;letter-spacing:.17em;color:#456590;font-size:12px;font-weight:600}
-.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(400px,100%),1fr));gap:22px}
-section{display:flex;flex-direction:column;overflow:hidden;background:white;border:1px solid #d4e3f8;border-radius:18px;box-shadow:0 8px 26px #1d53a209}
-[hidden]{display:none}
-section svg{width:100%;height:clamp(115px,18vh,168px);background:linear-gradient(120deg,#f9fcff,#e8f2ff);border-bottom:1px solid #e1ebf9}
-.body{display:flex;flex-direction:column;flex:1;padding:clamp(21px,2.4vw,32px)}
-h2{font-size:24px;line-height:1.45;margin-bottom:12px}
-h2 b{color:var(--blue);font-weight:650}
-p{font-size:15px;line-height:1.8;color:#4d627e}
-nav{display:flex;align-items:center;gap:14px 20px;flex-wrap:wrap;margin-top:auto;padding-top:28px}
-a{color:#1559bd;text-underline-offset:4px;text-decoration:none;font-weight:550}
-a:hover{text-decoration:underline}
-nav a{font-size:15px}
-a.open{display:inline-flex;align-items:center;gap:14px;background:var(--blue);border-radius:8px;color:white;padding:0 18px;min-height:44px;transition:background .15s}
-a.open:hover{background:#104bab;text-decoration:none}
-a.open span{font-size:19px;font-weight:400}
-a:focus-visible{outline:3px solid #c7600c;outline-offset:4px}
-footer{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:14px;margin:26px 4px 0;font-size:14px}
-footer p{font-size:14px;max-width:740px}
-footer a{line-height:1.8}
-#entry-status{display:block;text-align:right;font-size:13px;color:#365679}
-body[data-workspace=""] .suite-link{display:none}
-body:not([data-workspace=""]) nav a.open{padding:0;min-height:32px;color:#536b8b;background:transparent;font-weight:450;font-size:14px}
-body:not([data-workspace=""]) nav a.open:hover{color:var(--blue);text-decoration:underline}
-body:not([data-workspace=""]) nav a.open span{display:none}
-.suite-link{display:inline-flex;gap:16px;align-items:center;border-radius:8px;background:var(--blue);color:white;padding:0 18px;min-height:43px}
-.suite-link:hover{background:#104bab;text-decoration:none}
-.suite-link span{font-size:19px;font-weight:400}
-header .suite-link{margin-left:auto}
-nav .suite-link{background:#edf4ff;color:#104fbc}
-nav .suite-link:hover{background:#dfeaff}
-nav a:not(.suite-link){font-size:14px}
-header{flex-wrap:wrap}
+:root{font:15px/1.6 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;color:#142c46;background:#f4f7fb;--line:#dce4ee;--muted:#516984;--blue:#1558ba;--page:min(1112px,calc(100% - 80px))}
+body,h1,h2,h3,p,figure,dl,dd{margin:0}
+a,button{color:var(--blue);text-decoration:none;font:inherit;cursor:pointer}
+a:hover,button:hover{text-decoration:underline;text-underline-offset:3px}
+button{border:none;background:none;padding:0}
+a:focus-visible,button:focus-visible{outline:3px solid #2a70cf;outline-offset:4px;border-radius:5px}
+[hidden],body[data-workspace=""] #chooser,body[data-workspace=""] .suite-link{display:none!important}
+svg{display:block;flex:none}
+.icon{width:19px;height:19px;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;fill:none}
+.row,nav,.logo,.file-type,.start,.launch,.spectrum header,.block-title,.hint{display:flex;align-items:center}
+.mast{background:white;border-bottom:1px solid var(--line)}
+.mast>.row,main,footer{width:var(--page);margin:auto}
+.mast>.row{min-height:70px;justify-content:space-between}
+.logo{font-size:19px;font-weight:700;letter-spacing:.02em;gap:11px}
+.mast nav{gap:25px;font-size:14px;font-weight:550}
+.mast nav>*{display:flex;align-items:center;gap:7px;color:#3e5772;min-height:40px}
+.hero{display:flex;align-items:center;justify-content:space-between;margin:clamp(32px,6.2vh,72px) 0 25px;gap:18px}
+h1{font-size:clamp(26px,2.4vw,34px);line-height:1.32;letter-spacing:.02em;font-weight:690}
+.hero p{color:var(--muted);margin-top:9px}
+.launch{padding:10px 17px;border-radius:9px;background:#195cc5;color:white;gap:12px;font-weight:600;box-shadow:0 2px 4px #175fd81f;flex:none}
+.launch:hover{background:#104fae;text-decoration:none}
+.paths{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.paired :is(#guide,.spectrum.t,.counts){display:none}
+@media(min-width:801px){.paired .paths{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.spectrum{--c:#00756e;--bg:#e2f6f2;display:flex;flex-direction:column;color:inherit;background:white;padding:23px 24px 19px;border-radius:15px;border:1px solid var(--line);box-shadow:0 2px 5px #14386205,0 5px 16px #14386203;transition:border-color .14s,box-shadow .18s,transform .18s}
+.spectrum.r{--c:#1d59bf;--bg:#eaf1ff}
+.spectrum.pl{--c:#7545af;--bg:#f2ecfe}
+.spectrum:hover,.spectrum:focus-visible{text-decoration:none;border-color:var(--c);box-shadow:0 8px 28px #16336210;transform:translateY(-2px)}
+.spectrum header{gap:12px}
+.file-type{background:var(--bg);color:var(--c);font:650 17px/1.2 "Segoe UI",sans-serif;width:37px;height:37px;border-radius:10px;justify-content:center}
+h2{font-size:21px;line-height:1.4;letter-spacing:.012em}
+.spectrum p{color:#526981;font-size:14px;margin:12px 0 4px}
+.spectrum .chart{margin:auto 0 0;width:100%;height:auto;padding-top:13px}
+.start{margin-top:20px;padding-top:15px;border-top:1px solid #e6ebf3;justify-content:space-between;color:var(--c);font-weight:600;font-size:14px}
+.start .icon{transition:transform .16s}
+.spectrum:hover .start .icon{transform:translateX(3px)}
+.counts,.download-grid{border:1px solid var(--line);border-radius:12px;background:white}
+.counts{gap:16px;padding:17px 23px;margin-top:18px;flex-wrap:wrap}
+.counts>.icon,.download-block>.icon{color:#526d8a;width:24px;height:24px;stroke-width:1.6}
+.counts p,.downloads p,footer{font-size:13px;color:var(--muted)}
+h3{font-size:16px;font-weight:640}
+.counts nav{gap:10px;margin-left:auto}
+.counts nav a{padding:6px 13px;border:1px solid #ccdae9;border-radius:7px;font-size:14px;font-weight:550;white-space:nowrap}
+.counts nav a:hover{background:#f2f6fd;text-decoration:none}
+.downloads{margin:clamp(24px,4.1vh,44px) 0 19px}
+.block-title{justify-content:space-between;margin:0 0 12px;gap:8px;flex-wrap:wrap}
+.block-title h2{font-size:17px}
+.block-title a{font-size:13px}
+.download-grid{display:grid;grid-template-columns:1fr 1fr;padding:17px 0}
+.download-block{gap:14px;padding:2px 24px;display:flex;align-items:center}
+.download-grid>section+section{border-left:1px solid var(--line)}
+.download-block h3{font-size:15px}
+.download-block nav{margin-left:auto;gap:19px;font-size:13px;font-weight:550;white-space:nowrap}
+.download-block a.open{color:#465d77}
+footer{padding:0 0 24px;display:flex;gap:15px;justify-content:space-between;flex-wrap:wrap}
+.hint{gap:7px}
+.hint svg{color:#00776d;width:17px;height:17px}
+#entry-status:empty{display:none}
+dialog{border-radius:16px;border:1px solid var(--line);padding:24px 28px;color:inherit;width:min(550px,94vw);max-height:88dvh;box-shadow:0 20px 70px #172f4f26}
+dialog::backdrop{background:#10243f44}
+dialog header{justify-content:space-between}
+dialog button{padding:5px;line-height:1}
+dialog dt{margin:17px 0 3px;font-weight:600;font-size:15px}
+dialog dd{font-size:14px;color:#425c77}
+dialog h2{font-size:19px}
+dialog header{position:sticky;top:-24px;background:white;padding:8px 0;border-bottom:1px solid #e5edf6}
+@media(min-width:1061px) and (max-height:820px){
+ .mast>.row{min-height:60px}
+ .hero{margin:22px 0 18px}.hero p{margin-top:4px}h1{font-size:29px}
+ .spectrum{padding-block:17px 13px}.spectrum p{margin-top:8px}
+ .spectrum .chart{padding-top:6px}.start{margin-top:12px;padding-top:11px}
+ .counts{padding-block:12px;margin-top:14px}
+ .downloads{margin:17px 0 12px}.download-grid{padding-block:12px}
+ .block-title{margin-bottom:8px}
+}
+@media(max-width:1060px){
+ :root{--page:calc(100% - 48px)}.spectrum{padding:19px 18px 16px}.paths{gap:12px}.spectrum p{font-size:13px}
+ .download-block{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px}.download-block>.icon{grid-row:1/3}.download-block nav{margin:2px 0 0;grid-column:2;gap:15px}
+}
+@media(max-width:800px){
+ :root{--page:calc(100% - 32px)}
+ .mast>.row{min-height:60px}.mast nav{gap:15px}.mast .logo{font-size:17px;gap:7px}.mast .logo svg{width:31px}
+ .hero{margin:25px 0 17px;align-items:start}.hero p{font-size:14px}.launch{font-size:14px;padding:6px 10px;gap:7px}
+ .spectrum{display:grid;grid-template-columns:minmax(0,1fr) 32%;gap:0 16px;padding:15px 20px;border-radius:12px}
+ .spectrum .chart{grid-column:2;grid-row:1/4;align-self:center;max-height:113px;margin:0;padding:0}
+ .paths,.download-grid{grid-template-columns:minmax(0,1fr)}.spectrum h2{font-size:18px}.spectrum p{margin:6px 0 10px}
+ .file-type{height:30px;width:30px;font-size:15px}.start{margin:0;padding:0;border:0;justify-content:start;gap:10px}
+ .counts{padding:14px 18px;gap:8px 12px;margin-top:12px}.counts nav{margin-left:0}.download-grid{padding:0 17px}
+ .download-block{padding:15px 0}.download-grid>section+section{border:0;border-top:1px solid var(--line)}
+}
+@media(max-width:510px){
+ .mast nav a{display:none}.mast button{font-size:13px}.hero{flex-wrap:wrap;gap:10px}.hero p{font-size:13px}
+ .hero h1{font-size:24px}.launch{padding:0;background:none;box-shadow:none;color:var(--blue);font-size:13px}.launch:hover{background:none}
+ .spectrum{padding:15px;gap:0 5px;grid-template-columns:minmax(0,1fr) 27%}.spectrum p{margin-bottom:7px}.spectrum .chart text{display:none}
+ .spectrum .chart path[stroke="currentColor"]{stroke-width:4}.start{font-size:13px}
+ .counts>.icon{display:none}.counts nav{gap:6px;flex-wrap:wrap}.counts nav a{font-size:13px;padding:5px 10px}
+ .download-block nav{font-size:12px;flex-wrap:wrap;gap:7px 14px}.block-title{margin-bottom:10px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}.spectrum:hover{transform:none}}
 </style>
 </head>
 <body data-workspace="@@WORKSPACE@@">
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0" style="position:absolute">
+ <clipPath id="plot-clip"><rect x="7" y="22" width="286" height="87"/></clipPath>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+ <symbol id="pc" viewBox="0 0 24 24"><rect x="2.4" y="4" width="19.2" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></symbol>
+</svg>
+<header class="mast"><div class="row">
+ <div class="logo"><svg width="37" height="37" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#1857c4"/><path d="M5 23h5c5 0 5-16 9-16s4 16 9 16h3" fill="none" stroke="white" stroke-width="2.6" stroke-linecap="round"/><path d="M6 28h24" stroke="#8ce0dd" stroke-width="1.8" stroke-linecap="round"/></svg>光谱工作台</div>
+ <nav aria-label="网页工具">
+ <button type="button" id="guide" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>使用指南</button>
+ <a href="#downloads"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m-4-4 4 4 4-4M4 15v5h16v-5"/></svg>下载与版本</a>
+ </nav>
+</div></header>
 <main>
-<header>
-  <svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" aria-hidden="true">
-    <path d="M4 30H10Q14 30 16 17T21 5Q24 5 26 20T33 30H40"/>
-    <path opacity=".72" d="M4 36H12Q16 36 19 30L25 17Q29 10 33 20L37 32Q38 36 40 36"/>
-  </svg>
-  <div><h1>光谱分析工作台</h1><p>OPTICS WORKBENCH</p></div>
-  <a id="launch" class="suite-link" href="./workspace/?v=@@WORKSPACE@@">进入工作台<span aria-hidden="true">→</span></a>
-</header>
-<div class="tools">
-<section id="film">
-  <svg viewBox="0 0 520 150" preserveAspectRatio="none" aria-hidden="true">
-    <defs>
-      <pattern id="grid" width="40" height="30" patternUnits="userSpaceOnUse"><path d="M0 30V0H40" stroke="#7299cb" opacity=".20" fill="none"/></pattern>
-      <linearGradient id="film-fill" x2="0" y2="1"><stop stop-color="#3b87fa" stop-opacity=".26"/><stop offset="1" stop-color="#3b87fa" stop-opacity=".02"/></linearGradient>
-      <path id="fringes" d="M-3 112 C25 112 23 29 49 29 S76 115 103 115 S134 35 167 35 S204 109 241 109 S287 41 327 41 S381 103 423 103 S490 47 530 47"/>
-    </defs>
-    <rect width="100%" height="100%" fill="url(#grid)"/>
-    <use href="#fringes" stroke="#175ed5" stroke-width="3" fill="none"/>
-    <path d="M-3 112 C25 112 23 29 49 29 S76 115 103 115 S134 35 167 35 S204 109 241 109 S287 41 327 41 S381 103 423 103 S490 47 530 47 V150H-3Z" fill="url(#film-fill)"/>
-    <path d="M-3 99 C31 99 29 49 56 49 S86 106 118 106 S153 53 188 53 S228 102 267 102 S317 57 360 57 S419 97 462 97 S500 79 530 68" stroke="#46a2cf" stroke-width="1.8" stroke-dasharray="6 4" fill="none"/>
-    <g fill="white" stroke="#175ed5" stroke-width="2.5"><circle cx="49" cy="29" r="4"/><circle cx="167" cy="35" r="4"/><circle cx="327" cy="41" r="4"/></g>
-  </svg>
-  <div class="body">
-    <h2>膜厚分析</h2>
-    <p>反射光谱拟合、透射吸收、干涉测厚与光学模拟。</p>
-    <p id="local-check" role="status" hidden></p>
-    <nav aria-label="膜厚分析"><a class="suite-link" href="./workspace/?v=@@WORKSPACE@@#film">打开膜厚分析 <span aria-hidden="true">→</span></a>@@FILM_LINKS@@</nav>
-  </div>
-</section>
-<section id="pl">
-  <svg viewBox="0 0 520 150" preserveAspectRatio="none" aria-hidden="true">
-    <defs>
-      <linearGradient id="peak-fill" x2="0" y2="1"><stop stop-color="#3179f5" stop-opacity=".35"/><stop offset="1" stop-color="#3179f5" stop-opacity=".05"/></linearGradient>
-    </defs>
-    <rect width="100%" height="100%" fill="url(#grid)"/>
-    <path d="M0 123 C146 123 154 122 195 62 S255 27 289 57 C351 115 338 123 520 123" fill="url(#peak-fill)" stroke="#175ed5" stroke-width="3"/>
-    <path d="M0 123 C152 123 159 120 195 72 S240 21 272 81 S350 123 520 123" fill="none" stroke="#4e85d0" stroke-dasharray="6 4" stroke-width="1.8"/>
-    <path d="M0 123 C195 123 220 124 251 86 S304 54 332 96 S404 123 520 123" fill="none" stroke="#179da1" stroke-dasharray="6 4" stroke-width="1.8"/>
-  </svg>
-  <div class="body">
-    <h2>退火光谱分析</h2>
-    <p>PL 光谱拟合、分峰与残差分析、荧光图和峰参数趋势。</p>
-    <nav aria-label="退火光谱分析"><a class="suite-link" href="./workspace/?v=@@WORKSPACE@@#pl">打开退火光谱 <span aria-hidden="true">→</span></a>@@LINKS@@</nav>
-  </div>
-</section>
+<div id="chooser">
+ <div class="hero">
+  <div><h1>选择光谱类型</h1><p>导入光谱、分析数据、调整图形，再导出到 Origin。</p></div>
+  <a class="suite-link launch" href="./workspace/?v=@@WORKSPACE@@">进入工作台<svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+ </div>
+ <div class="paths">
+  <a class="suite-link spectrum t" href="./workspace/?v=@@WORKSPACE@@#transmission"><header><span class="file-type">T</span><h2>透射率</h2></header><p>吸收测厚、已知片标定与条纹干涉</p><svg class="chart" viewBox="0 0 300 138" aria-hidden="true" style="color:var(--c)"><defs><linearGradient id="fill-t" x1="0" y1="0" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".21"/><stop offset="1" stop-color="currentColor" stop-opacity=".02"/></linearGradient></defs><path d="M6 22h288M6 52h288M6 82h288M78 22v90m72-90v90m72-90v90m72-90v90" stroke="#e8eef5" fill="none"/><path d="M6 22v90h288" stroke="#a7b6c9" fill="none"/><path id="trace-t" d="M6 31.6C7.8 28.7 9.6 38.6 11.3 52C13.2 65.9 15 81.3 16.9 85.4C18.8 89.7 20.7 81.6 22.6 68.8C24.6 55.5 26.5 39.4 28.5 33.9C30.5 28.2 32.6 34.5 34.6 46.6C36.7 59.2 38.8 75.8 40.9 82.5C43.1 89.5 45.3 85 47.5 73.8C49.8 62.1 52.1 45.2 54.3 37.4C56.7 29.2 59.1 31.8 61.4 42.1C63.9 52.7 66.3 69.7 68.8 78.5C71.3 87.7 73.9 87 76.4 77.8C79 68.3 81.7 51.4 84.3 41.8C87.1 31.7 89.9 30.6 92.6 38.6C95.5 47 98.4 63.4 101.2 73.8C104.2 84.6 107.2 87.4 110.2 80.6C113.4 73.6 116.5 57.7 119.6 46.8C122.9 35.4 126.2 31 129.4 36.5C132.8 42.2 136.3 57.3 139.7 68.6C143.3 80.4 146.8 86.3 150.4 82.1C154.2 77.8 157.9 63.6 161.7 52.1C165.6 40.1 169.5 32.8 173.5 35.7C177.6 38.6 181.8 51.7 185.9 63.2C190.2 75.3 194.6 83.7 198.9 82.2C203.5 80.6 208.1 68.7 212.7 57.4C217.5 45.4 222.3 36 227.2 36.3C232.3 36.6 237.4 47.2 242.5 58.2C247.9 69.8 253.3 80 258.6 80.8C264.4 81.8 270.1 72.6 275.8 62.1C281.9 51 287.9 40.2 294 38.3V112H6Z" fill="var(--trace-fill,url(#fill-t))"/><use href="#trace-t" style="--trace-fill:none" clip-path="url(#plot-clip)" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/><path d="M105 22v90h47V22" fill="currentColor" opacity=".08"/><path d="M105 22v90m47-90v90" stroke="currentColor" stroke-dasharray="3 4" opacity=".62"/><g font-size="11.5" fill="#58708a"><text x="5" y="13">T (%)</text><text x="5" y="130">450</text><text x="294" text-anchor="end" y="130">850</text><text x="150" text-anchor="middle" y="130">波长 (nm)</text></g></svg><span class="start">打开透射率测厚<svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></span></a>
+  <a class="suite-link spectrum r" href="./workspace/?v=@@WORKSPACE@@#film"><header><span class="file-type">R</span><h2>反射率</h2></header><p>单层膜拟合、光学模拟与膜厚趋势</p><svg class="chart" viewBox="0 0 300 138" aria-hidden="true" style="color:var(--c)"><defs><linearGradient id="fill-r" x1="0" y1="0" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".21"/><stop offset="1" stop-color="currentColor" stop-opacity=".02"/></linearGradient></defs><path d="M6 22h288M6 52h288M6 82h288M78 22v90m72-90v90m72-90v90m72-90v90" stroke="#e8eef5" fill="none"/><path d="M6 22v90h288" stroke="#a7b6c9" fill="none"/><path id="trace-r" d="M6 73.1C8.3 85.9 10.6 90.2 13 83.2C15.4 75.9 17.8 58 20.2 45.7C22.7 32.9 25.3 28.1 27.8 34.7C30.4 41.6 33 59.2 35.7 71.5C38.4 84.3 41.2 89.4 43.9 83.3C46.8 76.8 49.6 59.6 52.5 47.4C55.5 34.5 58.5 29 61.5 34.8C64.6 40.8 67.8 57.6 70.9 69.8C74.2 82.6 77.5 88.4 80.8 83.1C84.2 77.5 87.7 61.2 91.1 49.1C94.7 36.3 98.4 30.2 102 35.1C105.8 40.3 109.6 56.1 113.4 68.1C117.5 80.7 121.5 87.1 125.5 82.6C129.7 77.9 134 62.6 138.2 50.8C142.7 38.3 147.1 31.7 151.6 35.8C156.4 40.1 161.1 54.8 165.8 66.4C170.8 78.6 175.8 85.4 180.9 81.8C186.2 77.9 191.5 63.7 196.8 52.5C202.5 40.4 208.1 33.6 213.8 36.8C219.8 40.2 225.9 53.8 231.9 64.7C238.3 76.4 244.8 83.3 251.2 80.5C258.1 77.5 265 64.6 271.8 54.1C279.2 42.8 286.6 36 294 38.4V112H6Z" fill="var(--trace-fill,url(#fill-r))"/><use href="#trace-r" style="--trace-fill:none" clip-path="url(#plot-clip)" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/><g stroke="currentColor" fill="#fff" stroke-width="1.7"><circle cx="13" cy="83.1" r="2.5"/><circle cx="31" cy="47.4" r="2.5"/><circle cx="49" cy="63.7" r="2.5"/><circle cx="67" cy="53.3" r="2.5"/><circle cx="85" cy="71.9" r="2.5"/><circle cx="103" cy="36.7" r="2.5"/><circle cx="121" cy="83.6" r="2.5"/><circle cx="139" cy="48.6" r="2.5"/><circle cx="157" cy="44.3" r="2.5"/><circle cx="175" cy="81.9" r="2.5"/><circle cx="193" cy="60.9" r="2.5"/><circle cx="211" cy="35.9" r="2.5"/><circle cx="229" cy="59.3" r="2.5"/><circle cx="247" cy="81.1" r="2.5"/><circle cx="265" cy="64.9" r="2.5"/><circle cx="283" cy="40.7" r="2.5"/></g><g font-size="11.5" fill="#58708a"><text x="5" y="13">R (%)</text><text x="5" y="130">600</text><text x="294" text-anchor="end" y="130">1100</text><text x="150" text-anchor="middle" y="130">波长 (nm)</text></g></svg><span class="start">打开反射率测厚<svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></span></a>
+  <a class="suite-link spectrum pl" href="./workspace/?v=@@WORKSPACE@@#pl"><header><span class="file-type">PL</span><h2>荧光光谱</h2></header><p>高斯拟合、分峰与荧光图</p><svg class="chart" viewBox="0 0 300 138" aria-hidden="true" style="color:var(--c)"><defs><linearGradient id="fill-pl" x1="0" y1="0" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".21"/><stop offset="1" stop-color="currentColor" stop-opacity=".02"/></linearGradient></defs><path d="M6 22h288M6 52h288M6 82h288M78 22v90m72-90v90m72-90v90m72-90v90" stroke="#e8eef5" fill="none"/><path d="M6 22v90h288" stroke="#a7b6c9" fill="none"/><path id="trace-pl" d="M6 107C11.3 107 16.7 107 22 106.9C27.3 106.8 32.7 106.7 38 106.3C43.3 106 48.7 105.3 54 103.7C59.3 102.2 64.7 99.7 70 95.5C75.3 91.2 80.7 85.2 86 77.5C91.3 69.9 96.7 60.8 102 52.6C107.3 44.5 112.7 37.6 118 34.4C123.3 31.2 128.7 32 134 35.1C139.3 38.3 144.7 43.5 150 46.4C155.3 49.3 160.7 49.4 166 47.2C171.3 45 176.7 41 182 41C187.3 40.9 192.7 45.3 198 53.3C203.3 61.3 208.7 72.1 214 80.8C219.3 89.4 224.7 95.9 230 99.7C235.3 103.5 240.7 105 246 105.9C251.3 106.7 256.7 106.8 262 106.9C267.3 107 272.7 107 278 107C283.3 107 288.7 107 294 107V112H6Z" fill="var(--trace-fill,url(#fill-pl))"/><use href="#trace-pl" style="--trace-fill:none" clip-path="url(#plot-clip)" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/><path d="M6 107C11.3 107 16.7 107 22 106.9C27.3 106.8 32.7 106.7 38 106.3C43.3 106 48.7 105.3 54 103.7C59.3 102.2 64.7 99.7 70 95.5C75.3 91.2 80.7 85.2 86 77.5C91.3 69.9 96.7 60.8 102 52.7C107.3 44.5 112.7 37.6 118 34.7C123.3 31.7 128.7 32.8 134 37.6C139.3 42.3 144.7 50.4 150 58.9C155.3 67.4 160.7 76.1 166 83C171.3 89.8 176.7 94.9 182 98.3C187.3 101.8 192.7 103.6 198 104.7C203.3 105.9 208.7 106.3 214 106.6C219.3 106.8 224.7 106.9 230 106.9C235.3 107 240.7 107 246 107C251.3 107 256.7 107 262 107C267.3 107 272.7 107 278 107C283.3 107 288.7 107 294 107" stroke="currentColor" stroke-width="1.25" stroke-dasharray="4 3" fill="none" opacity=".65"/><path d="M6 107C11.3 107 16.7 107 22 107C27.3 107 32.7 107 38 107C43.3 107 48.7 107 54 107C59.3 107 64.7 107 70 107C75.3 107 80.7 107 86 107C91.3 107 96.7 107 102 107C107.3 107 112.7 107 118 106.7C123.3 106.5 128.7 106.1 134 104.6C139.3 103 144.7 100.1 150 94.5C155.3 88.9 160.7 80.3 166 71.2C171.3 62.1 176.7 53.1 182 49.6C187.3 46.2 192.7 48.7 198 55.6C203.3 62.4 208.7 72.8 214 81.2C219.3 89.6 224.7 96 230 99.7C235.3 103.5 240.7 105 246 105.9C251.3 106.7 256.7 106.8 262 106.9C267.3 107 272.7 107 278 107C283.3 107 288.7 107 294 107" stroke="currentColor" stroke-width="1.25" stroke-dasharray="4 3" fill="none" opacity=".65"/><g font-size="11.5" fill="#58708a"><text x="5" y="13">PL (a.u.)</text><text x="5" y="130">650</text><text x="294" text-anchor="end" y="130">850</text><text x="150" text-anchor="middle" y="130">波长 (nm)</text></g></svg><span class="start">打开荧光分析<svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></span></a>
+ </div>
+ <section class="counts row">
+  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18M3 12h18M3 17h18"/><rect width="4" height="4" x="6" y="5" rx="1" fill="white"/><rect width="4" height="4" x="14" y="10" rx="1" fill="white"/><rect width="4" height="4" x="9" y="15" rx="1" fill="white"/></svg>
+  <div><h3>原始光谱换算</h3><p>使用样品、参考和暗光谱的原始计数，换算后继续测厚。</p></div>
+  <nav aria-label="原始计数换算"><a class="suite-link" href="./workspace/?v=@@WORKSPACE@@#raw-t">换算透射率</a><a class="suite-link" href="./workspace/?v=@@WORKSPACE@@#raw-r">换算反射率</a></nav>
+ </section>
 </div>
-<footer>
-  <p>两种分析可在同一窗口切换。关闭页面或换电脑前，请分别导出工程。<br>若工作台无法加载，可用「独立入口」。Origin 原生联动需要 Windows 电脑和配套助手。</p>
-  <div><a href="@@RELEASE@@">@@TAG@@ · 更新说明与校验值</a>
-    <span id="entry-status" role="status"></span></div>
-</footer>
+<div class="downloads" id="downloads">
+ <div class="block-title"><h2>独立入口与离线版</h2><a href="@@RELEASE@@">@@TAG@@ · 发行说明与校验值 ↗</a></div>
+ <div class="download-grid">
+  <section id="film"><div class="download-block"><svg class="icon" aria-hidden="true"><use href="#pc"/></svg><div><h3>膜厚分析</h3><p>透射率与反射率</p></div><nav aria-label="膜厚分析">@@FILM_LINKS@@</nav></div></section>
+  <section id="pl"><div class="download-block"><svg class="icon" aria-hidden="true"><use href="#pc"/></svg><div><h3>荧光分析</h3><p>退火光谱与分峰</p></div><nav aria-label="荧光分析">@@LINKS@@</nav></div></section>
+ </div>
+ <p id="local-check" role="status" hidden></p>
+</div>
 </main>
+<footer><div class="hint"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6q0 6 8 11 8-5 8-11V5zM8.5 11.5l2.5 2.6 4.8-5"/></svg>光谱在本机处理。关闭或换电脑前，请分别保存工程。</div><span id="entry-status" role="status"></span><span>推荐使用桌面版 Edge 或 Chrome</span></footer>
+<dialog id="guide-pane" aria-labelledby="help-heading">
+ <header class="row"><h2 id="help-heading">选择分析方法</h2><button aria-label="关闭" autofocus><svg class="icon" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button></header>
+ <dl>
+  <dt>已有透射率 T</dt><dd>直接导入波长和透射率两列，无需参考谱或暗谱。用吸收法时请提供合适的基线和吸收系数，或用同条件的已知片标定。若有可辨条纹，可输入有效折射率做干涉测厚。</dd>
+  <dt>已有反射率 R</dt><dd>导入反射率谱，选择拟合目标和波段。批量测量可查看膜厚、折射率与变化速率。只有原始计数时，先换算反射率。</dd>
+  <dt>荧光 PL</dt><dd>导入光谱或工作簿，确认波长列、强度列和时间。可查看单峰、分峰、荧光图和峰参数趋势。默认合成示例用于演示。</dd>
+  <dt>调整图形</dt><dd>双击轴标题、刻度或曲线打开相应设置。用 Ctrl + K 搜索工具，例如“膜厚趋势 纵坐标”。在反射率页点「放大图组」可并排看大图，按 Esc 还原布局。</dd>
+  <dt>工作表与 Origin</dt><dd>在拟合结果中点「工作表作图」，选择 X、Y 列，按数据点追溯原文件。选择「Origin 与导出」保存数据、图片或绘图脚本。原生联动需要 Windows 上的 Origin 和配套助手。</dd>
+  <dt>更新时保留当前工作</dt><dd>先分别保存工程，点击工作台左上角检查更新，在新标签页打开新版。离线包请解压到新目录。</dd>
+ </dl>
+</dialog>
 <script>
+const dialog=document.getElementById('guide-pane');
+document.getElementById('guide').onclick=()=>dialog.showModal();
+dialog.querySelector('button').onclick=()=>dialog.close();
+dialog.addEventListener('click',e=>{
+ if(e.target!==dialog)return;
+ const b=dialog.getBoundingClientRect();
+ if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dialog.close();
+});
 const installed=new URLSearchParams(location.search).get('film');
 const published='@@FILM_BUILD@@';
 if(published&&/^[a-f0-9]{24}$/.test(installed||'')){
@@ -135,7 +201,7 @@ function pin(tag,build){
 pin(current);
 let checking=false, checkedAt=0, refreshed=retried;
 async function checkEntry(){
-  if(checking||document.hidden||Date.now()-checkedAt<30000)return;
+  if(checking||document.hidden||dialog.open||Date.now()-checkedAt<30000)return;
   checking=true;
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),8000);
@@ -150,7 +216,7 @@ async function checkEntry(){
     pin(release,workspace_build);
     if(release===current&&(!workspace_build||workspace_build===suite)){
       statusLine.textContent='';
-    }else if(!refreshed){
+    }else if(!refreshed&&!dialog.open){
       refreshed=true;
       const next=new URL(location.href);
       next.searchParams.set('_entry',release+'-'+Date.now());
@@ -170,7 +236,8 @@ if(published){
   checkEntry();
   addEventListener('pageshow',checkEntry);
   document.addEventListener('visibilitychange',checkEntry);
-  setInterval(checkEntry,300000);
+  addEventListener('online',()=>{checkedAt=0;checkEntry()});
+  setInterval(checkEntry,45000);
 }
 </script>
 </body>

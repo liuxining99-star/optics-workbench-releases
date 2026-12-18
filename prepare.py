@@ -195,6 +195,12 @@ def build(folder,dest,repo):
                      '<a href="'+url(REGULAR)+'">下载离线 HTML</a><a href="'+url(ADVANCED)+'">下载高级离线包</a>')
         suite = install_workspace(tree, meta['tag_name'], film_build, build_id) if unified else {}
         landing=Path(__file__).with_name('index.html').read_text(encoding='utf-8')
+        if not suite.get('spectrum_commands'):
+            # A rollback must not suggest direct T or raw-count routes that
+            # the selected release cannot open.
+            landing=once(landing,'<body data-workspace=', '<body class="paired" data-workspace=')
+            landing=landing.replace('<h1>选择光谱类型</h1>', '<h1>选择工作台</h1>')
+            landing=landing.replace('打开反射率测厚', '打开膜厚分析').replace('<h2>反射率</h2>','<h2>膜厚分析</h2>')
         if FILM not in files:
             landing=once(landing,'<section id="film">','<section id="film" hidden>')
         for name,value in {'@@PORTAL_RELEASE@@':meta['tag_name'],

@@ -1,0 +1,8 @@
+{
+  "name": "optics-static-assets",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@esbuild/linux-x64": "0.28.1"
+  }
+}

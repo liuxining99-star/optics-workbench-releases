@@ -1,11 +1,14 @@
 import {labels,modules,preferences} from './preferences.mjs?v=@@WORKSPACE@@';
 import {actions,attach,deadline,modal,peaks,renderBar,shortcut} from './panels.mjs?v=@@WORKSPACE@@';
 
+import {installFlow} from './flow.mjs?v=@@WORKSPACE@@';
 const $=selector=>document.querySelector(selector);
 document.documentElement.dataset.booted='true';
 const base=new URL('./',import.meta.url),site=new URL('../',base);
 const release=$('meta[name=optics-release]').content,rev=$('meta[name=workspace-build]').content;
+const integrated='@@FLOW@@'==='yes';
 const views=new Map(),loading=new Map();
+let workflow;
 const prefs=preferences(refresh,notice);
 const menu=$('#suite-menu');
 let active='',sequence=0,wanted='',timer,updated=false,checking=false,lastCheck=0;
@@ -67,6 +70,7 @@ function refresh(){
   for(const [id,view] of views){
     for(const nav of view.bars)renderBar(nav,id,taskFor,prefs.progress,updated);
   }
+  workflow?.sync(views.get(active),taskFor,prefs.progress);
   if(!menu.open)return;
   for(const id of modules){
     const task=taskFor(id);
@@ -90,15 +94,16 @@ $('#project').onchange=async event=>{
   const file=input.files?.[0];
   input.value='';
   if(!file)return;
+  if(/[.]tspec$/i.test(file.name))return workflow?workflow.project(file):notice('请在支持透射率的新版工作台打开该工程。');
   const id=/[.]houduqt$/i.test(file.name)?'film':/[.](plproj|json|tar)$/i.test(file.name)?'pl':null;
-  if(!id){notice('请选择 .houduqt、.plproj、.json 或 .tar 工程。');return;}
+  if(!id){notice('请选择 .tspec、.houduqt、.plproj、.json 或 .tar 工程。');return;}
   // Keep the file local and only pass it to the native picker. The owner
   // validates the format, asks about replacement, and commits the project.
   // A file chosen in the current panel supersedes a slower panel switch.
   // Leave the other document warm without letting it steal focus later.
   if(id!==active||wanted!==active){
     const token=sequence+1;
-    await choose(id,true);
+    await choose(id);
     if(sequence!==token||active!==id)return;
   }
   const view=views.get(id);
@@ -106,6 +111,9 @@ $('#project').onchange=async event=>{
     notice('请先返回'+labels[id]+'主界面，再打开工程。');return;
   }
   const doc=view.doc;
+  if(id==='film'&&doc.body.classList.contains('using-transmission')){
+    if(!await workflow.select('r'))return;
+  }
   const field=doc.getElementById(id==='film'?'archive-file':'project-file');
   const open=doc.getElementById(id==='film'?'archive-open':'open-project');
   if(!field||!open||field.disabled||open.disabled||view.task?.state==='busy'||view.task?.state==='paused'){
@@ -139,7 +147,7 @@ $('#project').onchange=async event=>{
 };
 function showMenu(){
   if(!active||menu.open)return;
-  if(updated)$('#new-version').hash=active;
+  if(updated)$('#new-version').hash=currentRoute();
   menu.showModal();refresh();row(active).focus();
 }
 menu.querySelector('[data-close]').onclick=()=>menu.close();
@@ -156,35 +164,59 @@ for(const key of ['save','settings'])$('#'+key).onclick=()=>{
   menu.close();
   el.click();
 };
-$('#version span').textContent=release+' · '+rev.slice(0,8);
+$('#version span').textContent=release;
+$('#version span').title='工作台构建 '+rev;
+$('#flow-update').onclick=showMenu;
+const updateButton=$('#check');
+function currentRoute(){
+  return active==='film'&&views.get(active)?.doc?.body?.classList.contains('using-transmission')?'transmission':active;
+}
+let prepared='';
+function prepareUpdate(version){
+  // Warm only the small, fixed shell URLs. Ignore any URL returned by
+  // metadata and never visit an app, project or helper on the user's behalf.
+  if(prepared===version||navigator.connection?.saveData||document.hidden)return;
+  prepared=version;
+  const parts=['','workbench.css','flow.css','app.mjs','flow.mjs','panels.mjs','preferences.mjs','tabs.css'];
+  for(const name of parts)fetch(new URL(name+'?v='+version,base),{
+    cache:'force-cache',credentials:'omit',redirect:'error',priority:'low',signal:AbortSignal.timeout(10000)
+  }).then(r=>r.arrayBuffer()).catch(()=>{});
+}
 async function check(manual=false){
-  if(checking||document.hidden||(!manual&&Date.now()-lastCheck<300000))return;
+  if(checking||document.hidden||(!manual&&Date.now()-lastCheck<30000))return;
   lastCheck=Date.now();
-  checking=true;$('#check').disabled=true;
+  checking=true;updateButton.disabled=true;
+  updateButton.textContent='检查中…';
   const line=$('#version-note');
   try{
     const response=await fetch(new URL('version.json?check='+Date.now(),site),{
-      credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)});
+      credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(5500)});
     if(!response.ok)throw Error();
     const data=await response.json();
-    if(!/^[a-f0-9]{24}$/.test(data.workspace_build)||!data.release)throw Error();
+    if(!/^[a-f0-9]{24}$/.test(data.workspace_build)||!/^v[0-9][a-zA-Z0-9_.-]{0,96}$/.test(data.release))throw Error();
     updated=data.workspace_build!==rev||data.release!==release;
-    line.textContent=updated?'有新版本。请先分别保存工程，再重新打开工作台。':manual?'当前已是最新版。':'';
+    line.textContent=updated?'可用版本 '+data.release+'。当前页面会保留，请先保存需要带到新版的工程。':manual?'当前已是最新版。':'';
     const link=$('#new-version');
     link.hidden=!updated;
-    if(updated)link.href=new URL('?v='+data.workspace_build+'#'+active,base).href;
+    $('#flow-update').hidden=!updated;
+    $('#flow-home').toggleAttribute('data-update',updated);
+    if(updated){
+      link.href=new URL('?v='+data.workspace_build+'#'+currentRoute(),base).href;
+      prepareUpdate(data.workspace_build);
+    }
     refresh();
   }catch{if(manual)line.textContent='暂时无法检查更新，可继续使用当前页面。';}
-  finally{checking=false;$('#check').disabled=false;}
+  finally{checking=false;updateButton.disabled=false;updateButton.textContent='检查更新';}
 }
 $('#check').onclick=()=>check(true);
 
 async function activated(file,scope){
-  const reg=await navigator.serviceWorker.register(file,{scope:scope.href,updateViaCache:'none'});
+  const early=window.opticsStartup?.[scope.href===base.href?'worker':'film'];
+  const reg=await (early||navigator.serviceWorker.register(file,{scope:scope.href,updateViaCache:'none'}));
   const start=Date.now();
   while(reg.active?.state!=='activated'){
     if(Date.now()-start>6500)throw new Error('浏览器隔离未能及时就绪。');
-    await sleep(50);
+    await sleep(15);
   }
   return reg;
 }
@@ -194,6 +226,10 @@ async function setup(){
   if(!navigator.serviceWorker)return false;
   const key='optics.workspace.isolation';
   try{
+    if(crossOriginIsolated&&navigator.serviceWorker.controller){
+      sessionStorage.removeItem(key);
+      return false;
+    }
     await deadline(activated(new URL('isolation.js',base),base),9000,'隔离环境超时');
     if(crossOriginIsolated){sessionStorage.removeItem(key);return false;}
     if(sessionStorage.getItem(key)===rev)return false;
@@ -218,6 +254,7 @@ async function source(id){
   const alias=id==='pl'&&crossOriginIsolated&&navigator.serviceWorker?.controller;
   const url=new URL(id+'/',alias?base:site);
   url.searchParams.set('v',release);
+  if(alias&&'@@LIGHTPL@@'==='yes')url.searchParams.set('ui',rev);
   return url;
 }
 
@@ -286,11 +323,13 @@ async function open(id){
   const view={id,frame};
   frame.src=(await source(id)).href;
   const loaded=new Promise(resolve=>frame.addEventListener('load',resolve,{once:true}));
+  if(id==='pl'&&active==='film'&&!views.get('film')?.frame.inert)frame.classList.add('preparing');
   $('#workspace').append(frame);
   try{
     await deadline(loaded,45000,labels[id]+'打开超时。');
     await attach(view,api);
     frame.addEventListener('load',()=>rebind(view));
+    frame.classList.remove('preparing');
     views.set(id,view);
     return view;
   }catch(err){
@@ -308,16 +347,17 @@ function getOrOpen(id){
 }
 function rememberRoute(id){
   const route=new URL(location.href);
-  route.hash=id;
+  route.hash=id===active?currentRoute():id;
   route.searchParams.delete('reload');
   route.searchParams.delete('v');
-  history.replaceState(null,'',route);
+  if(route.href!==location.href)history.replaceState(null,'',route);
 }
-async function choose(id,openingFile=false){
+async function choose(id){
   if(!modules.includes(id))return;
   const previous=views.get(active);
   if(previous&&!previous.failed&&modal(previous)){rememberRoute(active);return;}
-  if(!openingFile&&wanted===id&&loading.has(id))return;
+  // T and R share one frame and one cold load. Only the latest request may
+  // activate it, even when both requests target the same loading module.
   const ticket=++sequence;
   wanted=id;
   if(active===id){notice('');rememberRoute(id);return;}
@@ -336,7 +376,7 @@ async function choose(id,openingFile=false){
   try{
     const current=await getOrOpen(id);
     if(ticket!==sequence)return;
-    if(previous&&(menu.open||(!previous.failed&&modal(previous)))){
+    if(previous&&(menu.open||$('#flow-menu').open||(!previous.failed&&modal(previous)))){
       rememberRoute(active);notice(labels[id]+'已就绪。关闭当前弹窗后即可切换。');return;
     }
     if(previous)prefs.remember(previous);
@@ -353,10 +393,7 @@ async function choose(id,openingFile=false){
     if(current.failed||current.leaving)return;
     if(id==='film'&&!current.frame.contentWindow.crossOriginIsolated)
       notice('当前浏览器不支持暂停，仍可运行和取消拟合。');
-    if(previous){
-      const root=peaks(current)||current.doc;
-      root.querySelector('.suite-switch [data-pick='+id+']')?.focus({preventScroll:true});
-    }
+    if(previous)current.frame.focus({preventScroll:true});
     // Keep hidden panels laid out at their actual viewport size. Unhiding
     // requires no synthetic resize and no second render of large charts.
   }catch(error){
@@ -376,18 +413,30 @@ $('#other').onclick=()=>choose(wanted==='film'?'pl':'film');
 // On first entry or after closing a menu the keyboard may still belong to
 // the outer document. Native dialogs retain their ordinary shortcuts.
 addEventListener('keydown',e=>{
-  if(!menu.open)shortcut(views.get(active),api,e);
+  if(!menu.open&&!$('#flow-menu').open)shortcut(views.get(active),api,e);
 });
-function route(){return modules.includes(location.hash.slice(1))?location.hash.slice(1):prefs.start;}
+function route(){
+  if(['#transmission','#raw-t','#raw-r'].includes(location.hash))return 'film';
+  return modules.includes(location.hash.slice(1))?location.hash.slice(1):prefs.start;
+}
 async function boot(){
+  const requested=new URL(location.href);
+  if(rev!=='@@WORKSPACE@@'&&!requested.searchParams.has('reload')){
+    requested.searchParams.set('reload',Date.now());
+    location.replace(requested);return;
+  }
   // Register the two scopes in parallel only on a film launch. Starting
   // with PL still doesn't touch the film program or either solver.
   if(route()==='film'&&navigator.serviceWorker)filmReady().catch(()=>{});
   if(await setup())return;
-  addEventListener('hashchange',()=>{if(menu.open)menu.close();choose(route());});
+  addEventListener('hashchange',()=>{if(menu.open)menu.close();workflow?.fromHash(location.hash)||choose(route());});
+  const initial=location.hash;
+  if(integrated)workflow=installFlow({choose,rememberRoute,view:()=>views.get(active),notice,showMenu,pick,modal,actions,peaks});
   await choose(route());
+  workflow?.start(initial);
   void check();
   document.addEventListener('visibilitychange',()=>check());
-  setInterval(()=>check(),300000);
+  addEventListener('online',()=>check(true));
+  setInterval(()=>check(),45000);
 }
 boot();

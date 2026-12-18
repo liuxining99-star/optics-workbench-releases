@@ -1,0 +1,110 @@
+/* One permanent navigation row for both existing workspaces. */
+:root{--flow-h:54px;--flow-line:#d3deed;--flow-accent:#165bc7}
+#workspace,#workspace>iframe,#loading,#recovery{inset:var(--flow-h) 0 0;height:calc(100% - var(--flow-h))}
+#loading,#recovery{top:0;height:100%}
+/* Paint the first incoming plot behind the opaque, active window while
+   loading. Previously visited windows remain hidden while inactive. */
+#workspace{isolation:isolate}
+#workspace>iframe:not([inert]){z-index:1}
+#workspace>iframe.preparing[inert]{visibility:visible;z-index:0;pointer-events:none}
+#workspace>iframe.preparing,#workspace>iframe:not([inert]){will-change:transform}
+#workflow{height:var(--flow-h);display:flex;justify-content:flex-start;position:relative;z-index:7;background:white;border-bottom:1px solid var(--flow-line);gap:15px;padding:0 15px;white-space:nowrap;overflow-x:auto;scrollbar-width:thin}
+#workflow button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:33px;border-radius:7px;font-size:14px;line-height:1.3;font-weight:550;color:#264265;padding:6px 10px}
+#workflow :is(button,nav,div){flex-shrink:0}
+#workflow button:hover:enabled{background:#edf4ff;color:#124ca8}
+#workflow button i{height:6px;width:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:-3px 2px 0 3px}
+#workflow #flow-home{font-size:16px;font-weight:700;padding:0;gap:8px;color:#122e52}
+#workflow #flow-home:hover{background:white;color:var(--flow-accent)}
+#flow-types,#flow-actions{display:flex;align-items:center;gap:4px}
+#flow-types{background:#eff3f9;padding:3px;border-radius:9px;gap:1px}
+#flow-types button[data-kind]{min-height:29px;padding:4px 13px;color:#475f7a}
+@media(min-width:1100px){
+ #flow-types button[data-status]:not([data-status=""])::after{content:attr(data-status);color:#006554;background:#d9f6ec;border-radius:5px;padding:2px 4px;font-size:11px}
+}
+#flow-types b{font:600 12px/1.5 "Segoe UI",sans-serif;opacity:.76}
+#flow-types button[aria-pressed=true]{color:var(--flow-accent);background:var(--active-fill,#fff);box-shadow:0 1px 4px #2441672b;outline:1px solid #dae5f6;font-weight:700}
+#workflow .flow-spacer{flex:1}
+#flow-actions button svg,#workflow #flow-save svg,#workflow #flow-find svg{height:17px;width:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#flow-actions button[data-page=import]{background:var(--flow-accent);color:#fff;padding-inline:13px}
+#flow-actions button[data-page=import]:enabled:hover{filter:brightness(.9);background:var(--flow-accent);color:white}
+#workflow #flow-more{padding:6px;font:700 13px/1 system-ui;letter-spacing:2px}
+#workflow #flow-save{border:1px solid #d2deed;color:#194d99;font-size:13px}
+#workflow #flow-save:disabled{opacity:.5}
+#flow-menu{margin:0;padding:0;width:min(382px,calc(100vw - 18px));max-height:calc(100dvh - var(--flow-h) - 18px);overflow:auto;color:#173554;border-radius:12px;border:1px solid #cddbed;box-shadow:0 12px 50px #1e3a642e;background:white}
+#flow-menu::backdrop{background:#0d284416}
+.flow-heading{display:flex;align-items:center;justify-content:space-between;background:#f5f8fc;border-bottom:1px solid var(--flow-line);padding:9px 12px 9px 17px}
+.flow-heading h2{font-weight:650;font-size:14px}
+.flow-heading button{font-size:20px;line-height:20px;padding:4px 8px}
+#flow-items{padding:7px}
+#flow-items h3{font-size:12px;font-weight:600;color:#1d589d;padding:10px 10px 1px;border-top:1px solid var(--flow-line);margin:6px 0}
+#flow-items button{color:#193657;display:flex;flex-direction:column;gap:3px;align-items:flex-start;width:100%;text-align:left;padding:10px 13px}
+#flow-items button:focus-visible{outline-offset:-1px}
+#flow-items strong{font-size:14px;font-weight:650}
+#flow-items small,#flow-tip{font-size:12px;color:#526882;line-height:1.6}
+#flow-tip{margin:0;border-top:1px solid #e0e8f5;background:#f5f8fc;padding:11px 19px}
+#flow-tip:empty{display:none}
+#banner{z-index:10;height:fit-content;max-height:40dvh;overflow:auto}
+@media(max-width:1080px){
+ #workflow{gap:8px;padding-inline:10px}
+ #workflow button{font-size:13px;padding-inline:7px}
+ #workflow #flow-home span,#workflow #flow-save span{display:none}
+ #flow-types button[data-kind]{padding-inline:10px}
+}
+@media(max-width:830px){
+ #workflow #flow-actions svg,#flow-types b,#workflow #flow-save{display:none}
+ #workflow{gap:5px;padding-inline:5px}
+ #flow-types button[data-kind]{padding-inline:7px}
+ #flow-actions{gap:0}
+}
+@media(max-width:650px){
+ :root{--flow-h:90px}
+ #workflow{flex-wrap:wrap;align-content:center;gap:4px 8px}
+ #flow-actions{order:9;width:100%;justify-content:space-evenly}
+ #workflow #flow-home span{display:none}
+ #workflow #flow-actions button{padding:4px 9px}
+ #flow-menu{max-height:calc(100dvh - 102px)}
+}
+/* Search and version status share the free space in the command row. */
+#workflow[data-kind=t]{--flow-accent:#08756f;--active-fill:#e7f7f4}
+#workflow[data-kind=r]{--active-fill:#ebf2ff}
+#workflow[data-kind=pl]{--flow-accent:#7140a5;--active-fill:#f3effd}
+#workflow #flow-find{background:#f6f8fb;box-shadow:inset 0 0 0 1px #e3e9f1;font-size:13px;font-weight:450;color:#50637c;gap:8px}
+#workflow #flow-find:hover{color:#164da0;background:#e9f0fa}
+#flow-find kbd{font-size:11px;color:#4a6482;margin-left:6px;background:white;border-color:#d6e0ed}
+#workflow #flow-update{color:#086654;background:#e6f7f0;border:1px solid #c8e7da;font-size:13px;font-weight:600}
+#flow-home{position:relative}
+#flow-home[data-update]::after{content:"";position:absolute;left:21px;top:0;width:9px;height:9px;border:2px solid white;border-radius:50%;background:#15966a}
+#workflow button:focus-visible{outline-offset:1px}
+#flow-menu.finding[open]{display:flex;flex-direction:column;width:min(560px,calc(100vw - 18px));max-height:min(670px,81dvh);overflow:hidden}
+#flow-menu.finding .flow-heading{background:white;border:none;padding-bottom:2px}
+#flow-menu.finding #flow-items{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:0 9px 9px}
+#flow-menu.finding #flow-items h3{padding:8px 12px 4px;color:#506888;font-size:12px}
+#flow-menu.finding #flow-items h3:first-child{border-top:0;margin-top:0}
+#flow-menu.finding #flow-items button{padding:8px 12px;gap:2px}
+#flow-items button:hover,#flow-items button:focus-visible{background:#eef5ff;color:#114da6}
+#flow-filter{display:flex;align-items:center;gap:10px;padding:8px 16px 13px}
+#flow-filter input{flex:1;min-width:0;font:inherit;color:inherit;line-height:1.4;padding:9px 11px;border:1px solid #c8d6e8;border-radius:7px}
+#tool-count{font-size:12px;white-space:nowrap;color:#4b617d}
+@media(max-width:1270px){
+ #workflow #flow-find{background:transparent;box-shadow:none;padding:5px}
+ #flow-find kbd,#flow-find span{display:none}
+}
+@media (min-width:1081px) and (max-width:1160px){
+ #workflow{gap:10px;padding-inline:10px}
+ #workflow #flow-save span{display:none}
+}
+@media(max-width:950px){
+ #workflow #flow-update{display:none}
+}
+@media(max-width:650px){
+ #workflow #flow-actions svg{display:none}
+}
+@media(max-width:360px){
+ #workflow{gap:3px}
+ #workflow #flow-actions button{padding:4px 6px;font-size:12px}
+ #workflow .flow-spacer{display:none}
+}
+@media(max-height:410px){
+ #flow-menu.finding #flow-tip{display:none}
+ #flow-filter{padding-block:5px}
+}

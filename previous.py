@@ -49,6 +49,10 @@ def retain(site, prior, archive):
         config = json.loads((old/'release.json').read_bytes())
         rt = config['runtimeBase'].rstrip('/').split('/')[-1]
         files = json.loads((old/'film-manifest.json').read_bytes())['files']
+        if (old/'releases'/old_id/'static/transmission-view.js').is_file():
+            page = (old/'index.html').read_text(encoding='utf8')
+            manifest['prior_styles'] = re.findall(r'<link rel="stylesheet" href="[^"]+/releases/'+old_id+
+                                                   r'/static/([a-z-]+\.css)"\s*/?>',page)
         require('releases/'+old_id+'/static/optics.js' in files, 'Missing prior optical module')
         for name, item in files.items():
             if not name.startswith(('releases/'+old_id+'/', 'runtimes/'+rt+'/')):

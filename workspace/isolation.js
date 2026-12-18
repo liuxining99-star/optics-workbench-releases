@@ -29,6 +29,8 @@ self.addEventListener('fetch',event=>{
   const url=new URL(req.url);
   if(url.origin!==base.origin||!url.pathname.startsWith(base.pathname))return;
   const key=url.pathname.slice(base.pathname.length);
+  const light=key==='pl/'&&req.mode==='navigate'&&/^[a-f0-9]{24}$/.test(url.searchParams.get('ui')||'');
+  const entry=key==='light-workbench.js'||key==='pl/workbench.js';
   const program=!url.search&&runtimeFiles?.(event,key);
   if(program){event.respondWith(program);return;}
   // The PL release checks ../version.json relative to its entry. Route only
@@ -36,13 +38,14 @@ self.addEventListener('fetch',event=>{
   const pl=/^pl\/(?:index\.html|workbench(?:\.js|-manifest\.json)|(?:app|shared|runtime|engine|licenses)\/[A-Za-z0-9._/-]+)?$/.test(key);
   const alias=pl||key==='version.json';
   const isolate=req.mode==='navigate'||req.destination==='worker'||req.destination==='sharedworker';
-  if(!alias&&!(isolate&&(key===''||key==='index.html')))return;
+  if(!alias&&!entry&&!(isolate&&(key===''||key==='index.html')))return;
   event.respondWith((async()=>{
-    const target=alias?new Request(new URL(key+url.search,site),{
+    const path=light?new URL('pl-entry.html?v='+url.searchParams.get('ui'),base):new URL(key+url.search,alias?site:base);
+    const target=alias||entry?new Request(path,{
       method:req.method,cache:req.cache,credentials:'omit',redirect:'error',
       signal:req.signal,headers:req.headers
     }):req;
-    if(key==='pl/workbench.js'&&req.method==='GET'&&!req.headers.has('Range')&&!isolate)
+    if(entry&&req.method==='GET'&&!req.headers.has('Range')&&!isolate)
       return readEntry(target);
     const response=await fetch(target);
     if(!response.ok||response.redirected||response.type!=='basic')return response;

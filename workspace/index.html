@@ -6,18 +6,72 @@
 <meta name="optics-release" content="@@EDITION@@">
 <meta name="workspace-build" content="@@WORKSPACE@@">
 <title>光谱分析工作台</title>
+<script>
+// Start isolation in parallel with the visible shell. Only prime the
+// explicitly requested application. No solver or workbook engine is loaded.
+if (navigator.serviceWorker) {
+  const start=scope=>{
+    const job=navigator.serviceWorker.register(scope+'isolation.js',{scope,updateViaCache:'none'});
+    job.catch(()=>{});
+    return job;
+  };
+  const film=['#film','#transmission','#raw-t','#raw-r'].includes(location.hash);
+  window.opticsStartup={worker:start('./'),film:film&&start('../film/')};
+  if (!crossOriginIsolated&&!navigator.connection?.saveData) {
+    const options={credentials:'omit',redirect:'error',cache:'force-cache'};
+    const warm=url=>fetch(url,options).then(r=>r.arrayBuffer()).catch(()=>{});
+    if(location.hash==='#pl'&&'@@LIGHTPL@@'==='yes')warm('./light-workbench.js?v=@@WORKSPACE@@');
+    if(film)fetch('../film/?v=@@EDITION@@',options).then(r=>r.ok?r.text():'').then(html=>{
+      const root='../film/releases/@@FILM@@/static/';
+      const assets=html.slice(0,4500).matchAll(/\/static\/((?:entry|part)-[A-Z0-9]{8}\.js|entry-[a-f0-9]{16}\.css)"/g);
+      for(const name of new Set(Array.from(assets,m=>m[1]).slice(0,6)))warm(root+name);
+    }).catch(()=>{});
+  }
+}
+</script>
+<link rel="stylesheet" href="./flow.css?v=@@WORKSPACE@@">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='9' fill='%23185ed7'/%3E%3Cpath d='M4 24H9C13 24 14 8 18 8S23 24 27 24H32' fill='none' stroke='white' stroke-width='2.6'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./workbench.css?v=@@WORKSPACE@@">
 <link rel="modulepreload" href="./preferences.mjs?v=@@WORKSPACE@@">
 <link rel="modulepreload" href="./panels.mjs?v=@@WORKSPACE@@">
+<link rel="modulepreload" href="./flow.mjs?v=@@WORKSPACE@@">
+<link rel="preload" href="./tabs.css?v=@@WORKSPACE@@" as="style">
 </head>
 <body>
+<header id="workflow" aria-label="光谱工作台" hidden>
+  <button id="flow-home" type="button" title="文件、工程、设置与更新" aria-label="工作台菜单" aria-haspopup="dialog">
+    <svg width="30" height="30" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="9" fill="#1558c0"/><path d="M4 24h5c5 0 5-16 9-16s4 16 9 16h5" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/><path d="M5 28h25" stroke="#89dce3" stroke-width="1.6"/></svg>
+    <span>光谱工作台</span><i></i>
+  </button>
+  <nav id="flow-types" aria-label="光谱类型">
+    <button data-kind="t" title="已经换算的透射率 T">透射率 <b>T</b></button>
+    <button data-kind="r" title="已经换算的反射率 R">反射率 <b>R</b></button>
+    <button data-kind="pl" title="荧光及退火光谱">荧光 <b>PL</b></button>
+  </nav>
+  <div id="flow-actions">
+    <button data-page="import" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 14v5h16v-5"/></svg>导入光谱<i></i></button>
+    <button data-page="analysis" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M3 3v17h18M6 15l4-6 5 4 6-9"/></svg>本地分析<i></i></button>
+    <button data-page="export" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M13 3h8v8M21 3l-11 11M10 5H4v15h15v-6"/></svg>Origin 与导出<i></i></button>
+  </div>
+  <div class="flow-spacer"></div>
+  <button id="flow-update" type="button" aria-haspopup="dialog" hidden>有新版</button>
+  <button id="flow-find" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+K" aria-label="查找工具" title="在当前光谱类型中查找工具 (Ctrl + K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5.5 5.5"/></svg><span>查找工具</span><kbd>Ctrl K</kbd></button>
+  <button id="flow-save" title="保存当前工程副本"><svg viewBox="0 0 24 24"><path d="M4 3h13l4 4v14H4zM8 3v6h8V3M8 21v-7h9v7"/></svg><span>保存工程</span></button>
+  <button id="flow-more" title="全部工具与应用设置" aria-label="更多工具" aria-haspopup="dialog">•••</button>
+</header>
+<dialog id="flow-menu" aria-labelledby="flow-title">
+  <div class="flow-heading"><h2 id="flow-title"></h2><button aria-label="关闭菜单">×</button></div>
+  <div id="flow-filter" hidden><input type="search" id="tool-query" placeholder="输入功能名，例如拟合、列设置、Origin" autocomplete="off" aria-label="搜索当前工作区的操作"><span id="tool-count" role="status"></span></div>
+  <div id="flow-items"></div><p id="flow-tip"></p>
+</dialog>
+<input id="flow-file" type="file" hidden>
 <main id="workspace" aria-label="光谱分析工作台"></main>
 <section id="loading" aria-labelledby="heading">
   <div class="load-card">
     <svg width="44" height="44" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" fill="#175ed5" rx="9"/><path d="M5 24H9C14 24 14 8 18 8S22 24 27 24H31" stroke="white" stroke-width="2.5" fill="none"/></svg>
     <h1 id="heading">光谱分析工作台</h1>
     <p role="status" id="status">正在准备工作区…</p>
+    <div class="load-line" aria-hidden="true"></div>
     <div class="load-actions"><button id="retry" hidden>重试</button><button id="other" hidden></button></div>
     <p id="direct">独立入口　<a href="../film/">膜厚分析</a>　<a href="../pl/">退火光谱</a></p>
     <noscript>请在允许 JavaScript 的桌面浏览器中使用。</noscript>
@@ -43,16 +97,16 @@
     <button id="open-file" aria-keyshortcuts="Control+O" title="打开工程（Ctrl + O）">打开工程</button>
     <button id="save"></button>
     <button id="settings">界面设置</button>
-    <a href="../" target="_blank" rel="noopener">下载与更新 ↗</a>
+    <a href="../" target="_blank" rel="noopener">入口与帮助 ↗</a>
   </div>
   <footer>
-    <p>支持 .houduqt、.plproj、.json 和 .tar 工程。<br>换电脑或关闭前，请分别导出所需工程。</p>
-    <div id="version"><span></span><button id="check">检查更新</button></div>
+    <p>支持  .tspec、.houduqt、.plproj、.json 和 .tar 工程。<br>换电脑或关闭前，请分别导出所需工程。</p>
+    <div id="version"><span></span><button id="check" type="button">检查更新</button></div>
     <span id="version-note" role="status"></span>
     <a id="new-version" target="_blank" rel="noopener" hidden>在新标签页打开新版 ↗</a>
   </footer>
 </dialog>
-<input id="project" type="file" accept=".houduqt,.plproj,.json,.tar" hidden>
+<input id="project" type="file" accept=".tspec,.houduqt,.plproj,.json,.tar" hidden>
 <template id="switcher">
   <div class="suite-switch" role="group" aria-label="分析工作区">
     <button class="suite-home" type="button" title="工作台菜单 · 工程、设置与更新" aria-label="工作台菜单" aria-haspopup="dialog">

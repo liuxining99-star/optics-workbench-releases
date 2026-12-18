@@ -40,3 +40,17 @@ footer{padding:12px 23px;background:#f7faff;border-top:1px solid #dce5f4;color:#
 #version{font-size:12px}
 #version button{padding:4px}
 #version-note:empty{display:none}
+#suite-menu footer{display:grid;gap:5px}
+#suite-menu footer p{margin-top:0}
+#new-version{display:block;padding:9px 14px;background:#135bbd;color:white;border-radius:7px;text-align:center;margin:9px 0 4px}
+#new-version:hover{background:#0d489f;text-decoration:none}
+#version-note{color:#246155;line-height:1.6}
+#version{font-variant-numeric:tabular-nums}
+#version button{color:#154f9f;font-size:13px;font-weight:600}
+#loading .load-card{width:min(460px,96%);padding:32px}
+#loading .load-card>svg{display:block;margin:0 auto 14px}
+.load-line{width:min(100%,220px);height:3px;border-radius:2px;background:#dfe9f5;overflow:hidden;margin:21px auto}
+.load-line::after{content:"";display:block;height:100%;width:37%;border-radius:2px;background:#2c6cd0;animation:spectral-loading 1.4s ease-in-out infinite}
+#loading:has(#retry:not([hidden])) .load-line{visibility:hidden}
+@keyframes spectral-loading{0%{transform:translateX(-110%)}100%{transform:translateX(300%)}}
+@media(prefers-reduced-motion:reduce){.load-line::after{animation:none;width:100%;background:#809ec8}}
