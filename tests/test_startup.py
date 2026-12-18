@@ -44,6 +44,31 @@ class TestStartup(unittest.TestCase):
             (site/'pl/workbench.js').write_bytes(app + b' ')
             self.assertEqual(light_entry(site), {})
 
+    def test_integrated_peak_import_resolves_from_the_moved_script(self):
+        with TemporaryDirectory() as directory:
+            site = Path(directory)
+            pl = site/'pl'
+            pl.mkdir()
+            codec = base64.b64encode(gzip.compress(b'workbook')).decode('ascii')
+            entry = "import('./app/main.js?v=1234567890abcdef')"
+            def prepare(module):
+                app = "fetch('/workbook-codec.txt', {signal});" + module
+                key = hashlib.sha256(app.encode()).hexdigest()[:16]
+                html = (f'<script defer src="./workbench.js?v={key}"></script>'
+                        f'<template id="offline-workbook-codec">{codec}</template>'
+                        '<template id="peaks-template"></template>')
+                (pl/'index.html').write_bytes(html.encode())
+                (pl/'workbench.js').write_bytes(app.encode())
+                return light_entry(site)['light-workbench.js']
+
+            light = prepare(entry)
+            self.assertIn("import('./pl/app/main.js?v=1234567890abcdef')", light)
+            self.assertNotIn(entry, light)
+            self.assertIn(entry, (pl/'workbench.js').read_text(encoding='utf-8'))
+            for changed in ('', entry + ';' + entry):
+                with self.assertRaisesRegex(ValueError, 'dynamic peak entry'):
+                    prepare(changed)
+
     def test_nested_stylesheets_keep_order_and_reject_unexpected_imports(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)

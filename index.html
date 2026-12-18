@@ -62,6 +62,10 @@ h3{font-size:16px;font-weight:640}
 .download-block h3{font-size:15px}
 .download-block nav{margin-left:auto;gap:19px;font-size:13px;font-weight:550;white-space:nowrap}
 .download-block a.open{color:#465d77}
+#origin-helper{display:flex;align-items:baseline;gap:5px 16px;flex-wrap:wrap;border-top:1px solid var(--line);padding:11px 24px;color:#4c6581;font-size:13px}
+#origin-helper strong{font-weight:600;color:#233c58}
+#origin-helper button{font-weight:600;margin-inline-start:auto;padding:3px 0}
+#origin-helper:target{background:#eef6ff;outline:2px solid #a1bfea;outline-offset:-2px}
 footer{padding:0 0 24px;display:flex;gap:15px;justify-content:space-between;flex-wrap:wrap}
 .hint{gap:7px}
 .hint svg{color:#00776d;width:17px;height:17px}
@@ -145,7 +149,11 @@ dialog header{position:sticky;top:-24px;background:white;padding:8px 0;border-bo
   <section id="film"><div class="download-block"><svg class="icon" aria-hidden="true"><use href="#pc"/></svg><div><h3>膜厚分析</h3><p>透射率与反射率</p></div><nav aria-label="膜厚分析">@@FILM_LINKS@@</nav></div></section>
   <section id="pl"><div class="download-block"><svg class="icon" aria-hidden="true"><use href="#pc"/></svg><div><h3>荧光分析</h3><p>退火光谱与分峰</p></div><nav aria-label="荧光分析">@@LINKS@@</nav></div></section>
  </div>
- <p id="local-check" role="status" hidden></p>
+  <div id="origin-helper" hidden>
+    <strong>Origin 本机助手</strong><span role="status">透射率、反射率和荧光共用。仅在 Windows 上联动 Origin 时需要。</span>
+    <button type="button">下载助手</button>
+  </div>
+  <p id="local-check" role="status" hidden></p>
 </div>
 </main>
 <footer><div class="hint"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6q0 6 8 11 8-5 8-11V5zM8.5 11.5l2.5 2.6 4.8-5"/></svg>光谱在本机处理。关闭或换电脑前，请分别保存工程。</div><span id="entry-status" role="status"></span><span>推荐使用桌面版 Edge 或 Chrome</span></footer>
@@ -157,6 +165,8 @@ dialog header{position:sticky;top:-24px;background:white;padding:8px 0;border-bo
   <dt>荧光 PL</dt><dd>导入光谱或工作簿，确认波长列、强度列和时间。可查看单峰、分峰、荧光图和峰参数趋势。默认合成示例用于演示。</dd>
   <dt>调整图形</dt><dd>双击轴标题、刻度或曲线打开相应设置。用 Ctrl + K 搜索工具，例如“膜厚趋势 纵坐标”。在反射率页点「放大图组」可并排看大图，按 Esc 还原布局。</dd>
   <dt>工作表与 Origin</dt><dd>在拟合结果中点「工作表作图」，选择 X、Y 列，按数据点追溯原文件。选择「Origin 与导出」保存数据、图片或绘图脚本。原生联动需要 Windows 上的 Origin 和配套助手。</dd>
+  <dt class="quick-guide">导出图片</dt><dd class="quick-guide">在「Origin 与导出」中选择「导出图片」，设置宽度、分辨率和背景。多幅图可合排，也可分图打包。编辑文字推荐 SVG，本地 PDF 按实际尺寸嵌入无损位图。</dd>
+  <dt class="quick-guide">Origin 快传</dt><dd class="quick-guide">解压助手并运行，在工作台中配对。先核对工作表、单位和曲线，再发送。点「取回 Origin 文件」可下载当前图页 OGGU 或工作簿 OGWU。要保留整个工程，请在 Origin 里另存为 OPJU。</dd>
   <dt>更新时保留当前工作</dt><dd>先分别保存工程，点击工作台左上角检查更新，在新标签页打开新版。离线包请解压到新目录。</dd>
  </dl>
 </dialog>
@@ -171,6 +181,31 @@ dialog.addEventListener('click',e=>{
 });
 const installed=new URLSearchParams(location.search).get('film');
 const published='@@FILM_BUILD@@';
+const helper=document.getElementById('origin-helper');
+let helperTask=null;
+if(helper.hidden){
+  for(const el of document.querySelectorAll('.quick-guide'))el.hidden=true;
+}else{
+  const button=helper.querySelector('button'),label=helper.querySelector('span');
+  button.onclick=async()=>{
+    if(helperTask){helperTask.abort();return;}
+    helperTask=new AbortController();
+    const {signal}=helperTask;
+    const tell=t=>{label.textContent=t};
+    button.textContent='取消下载';tell('正在读取助手清单…');
+    try{
+      if(!/^[a-f0-9]{24}$/.test(published))throw Error('请刷新页面。');
+      const {helperFile}=await import('./film/releases/'+published+'/static/origin-link.js');
+      const {blob,filename}=await helperFile('./film/downloads/',tell,signal);
+      signal.throwIfAborted();
+      const link=document.createElement('a'),file=URL.createObjectURL(blob);
+      link.href=file;link.download=filename;link.click();setTimeout(()=>URL.revokeObjectURL(file),60000);
+      tell('校验通过，请解压并运行 HouduOriginAssistant.exe。');
+    }catch(e){
+      tell(signal.aborted?'已取消。':'暂时无法下载，请重试或从膜厚离线版获取。');
+    }finally{button.textContent='下载助手';helperTask=null;}
+  };
+}
 if(published&&/^[a-f0-9]{24}$/.test(installed||'')){
   const msg=document.getElementById('local-check');
   msg.textContent=installed===published?'你的本机包与当前公开版一致。':'本机版本与公开版不同。请先保存工程，再下载离线包。';
@@ -207,7 +242,7 @@ if(/^[a-f0-9]{24}$/.test(suite)&&navigator.serviceWorker&&!navigator.connection?
 }
 let checking=false, checkedAt=0, refreshed=retried;
 async function checkEntry(){
-  if(checking||document.hidden||dialog.open||Date.now()-checkedAt<30000)return;
+  if(checking||document.hidden||dialog.open||helperTask||Date.now()-checkedAt<30000)return;
   checking=true;
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),8000);

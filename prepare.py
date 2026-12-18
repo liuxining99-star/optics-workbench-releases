@@ -203,6 +203,8 @@ def build(folder,dest,repo):
             landing=landing.replace('打开反射率测厚', '打开膜厚分析').replace('<h2>反射率</h2>','<h2>膜厚分析</h2>')
         if FILM not in files:
             landing=once(landing,'<section id="film">','<section id="film" hidden>')
+        if film_build and (tree/'film/releases'/film_build/'static/origin-link.js').is_file():
+            landing=once(landing,'<div id="origin-helper" hidden>', '<div id="origin-helper">')
         for name,value in {'@@PORTAL_RELEASE@@':meta['tag_name'],
                            '@@FILM_LINKS@@':film_links, '@@FILM_BUILD@@':film_build or '', '@@LINKS@@':links,
                            '@@RELEASE@@':html.escape(meta['html_url'],quote=True),'@@TAG@@':meta['tag_name']}.items():

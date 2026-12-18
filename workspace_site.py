@@ -27,6 +27,14 @@ def light_entry(site):
         raise ValueError('Unrecognized workbook decoder')
     key = sha256(codec[1].encode()).hexdigest()[:16]
     code = app.decode().replace(url, "fetch('../excel-codec.txt?v=" + key + "',")
+    # import() resolves relative to the relocated script, whereas fetch()
+    # resolves against the document in /workspace/pl/. Keep the peak engine
+    # and its nested module workers under the original PL alias.
+    entry = re.compile(r"""import\((['"])\./app/main\.js(\?v=[a-f0-9]{16})\1\)""")
+    if 'id="peaks-template"' in html:
+        code, count = entry.subn(r'import(\1./pl/app/main.js\2\1)', code)
+        if count != 1:
+            raise ValueError('Unrecognized dynamic peak entry')
     # The original runtime still checks the SHA-256 of the decompressed codec.
     html = template.sub('', html).replace(src, '../light-workbench.js?v=@@WORKSPACE@@')
     return dict(zip(LIGHT_PL, (html, code, codec[1])))
@@ -79,6 +87,11 @@ def check_workspace(directory, manifest):
         data = (directory/'workspace'/name).read_bytes()
         if not data or sha256(data).hexdigest() != manifest['workspace_files'][name]:
             raise ValueError('Workspace resource differs from manifest: ' + name)
+    if 'pl-entry.html' in files:
+        light = directory/'workspace/light-workbench.js'
+        if b'id="peaks-template"' in (directory/'workspace/pl-entry.html').read_bytes():
+            if b'./pl/app/main.js?v=' not in light.read_bytes() or not (directory/'pl/app/main.js').is_file():
+                raise ValueError('Integrated PL peak module cannot be located')
     page = (directory / 'workspace/index.html').read_text(encoding='utf-8')
     root = (directory / 'index.html').read_text(encoding='utf-8')
     entry = './workspace/?v=' + rev

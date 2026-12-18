@@ -265,6 +265,12 @@ export function installFlow({choose,rememberRoute,view,notice,showMenu,pick,moda
   }
   function origin(){
     const kind=current;
+    const hasQuick=view().doc?.getElementById('origin-quick');
+    if(hasQuick){
+      item('Origin 快传…','预览列与点数，向本机发送光谱、结果或下载离线包',()=>command('transfer')).dataset.keywords='原生 作图 导入 工作簿 助手 配对 批量 分析 数据 残差';
+      item('导出图片…','尺寸、分辨率、背景 · PNG、SVG、TIFF、JPEG、PDF',()=>command('publish')).dataset.keywords='DPI 矢量 出版 保存 格式 透明 图像';
+      section('更多导出方式');
+    }
     if(kind==='pl'){
       item('导出与 Origin','图片、数据、Origin 绘图包及完整工程',()=>command('origin'));
     }else if(kind==='r'){
@@ -280,10 +286,10 @@ export function installFlow({choose,rememberRoute,view,notice,showMenu,pick,moda
         if(await command('analyze','t',{method:'single'}))click('#abs-t-png');
       });
     }
-    section('在 Origin 中继续');
+    section('脚本与工程');
     item('下载 '+names[kind]+' 绘图脚本','导入 CSV 到新工作簿，绘图并另存 PNG / SVG',scripting(kind));
     item('保存工程副本',kind==='t'?'单谱保存 .tspec，原始三谱模式保存设置 JSON':actions(view()).saveLabel,save);
-    return '在 Origin 的脚本窗口输入 run -pyf "脚本完整路径"。选择'+(kind==='pl'?'绘图包解压后的 spectra-*.csv':'两列光谱 CSV')+'，可编辑工程请用 Origin 的“另存为”保存为 .opju。';
+    return (hasQuick?'快传只向本机发送所选数据。':'')+'使用绘图脚本时，在 Origin 输入 run -pyf "脚本完整路径"，选择'+(kind==='pl'?'绘图包解压后的 spectra-*.csv':'两列光谱 CSV')+'，可编辑工程另存为 .opju。';
   }
   function list(page){
     const kind=current;
